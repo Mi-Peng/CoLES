@@ -1,0 +1,99 @@
+2026-09-30_21:21:57 INFO     [__main__:22] All information will be saved to output/sft/llama1b_math_2026-09-30_21-21-48.
+Accelerator initialized with 1 processes. Rank:0.
+==================== CONFIG ====================
+run_id: 2026-09-30_21-21-48
+output_dir: output/sft/llama1b_math_2026-09-30_21-21-48
+seed: 42
+num_train_epochs: 1
+total_batch_size: 128
+num_gpus: 1
+save_steps: null
+save_accelerator_state: false
+resume_checkpoint: null
+enable_gradient_checkpointing: true
+accelerator_session:
+  gradient_accumulation_steps: 32
+tokenizer:
+  name_or_path: meta-llama/Llama-3.2-1B
+  revision: main
+  use_fast: false
+  local_files_only: false
+model:
+  name_or_path: meta-llama/Llama-3.2-1B
+  revision: main
+  attn_implementation: sdpa
+  local_files_only: false
+data:
+  batch_size: 4
+  num_proc: 8
+  max_seq_length: 1024
+  load_from_cache_file: true
+  dataset:
+  - name: meta-math/MetaMathQA
+    data_ratio: 1.0
+    hf_dataset_kwargs:
+      path: meta-math/MetaMathQA
+      split: train
+  - name: nvidia/OpenMathInstruct-2
+    data_ratio: 0.2
+    hf_dataset_kwargs:
+      path: nvidia/OpenMathInstruct-2
+      split: train_1M
+optimizer:
+  name: adamw
+  kwargs:
+    lr: 1.0e-05
+    weight_decay: 0
+    betas:
+    - 0.9
+    - 0.95
+    fused: true
+scheduler:
+  name: constant
+  warmup_step: 0.0
+  min_factor: 0
+config_path: /scratch/pawsey1015/pmi/llm_cl/src/llm_cl/configs
+config_name: math
+
+================================================
+
+2026-09-30_21:21:57 INFO     [__main__:32] Seed set to 42.
+2026-09-30_21:22:04 INFO     [__main__:57] Add 1 special token(s) to the tokenizer.
+2026-09-30_21:22:13 INFO     [__main__:62] Resized token embeddings from 128256 to 128257.
+2026-09-30_21:22:13 INFO     [__main__:65] Gradient checkpointing enabled. Consume time for memory
+2026-09-30_21:22:13 INFO     [llm_cl.data.preprocess:111] Process dataset: meta-math/MetaMathQA...
+2026-09-30_21:22:18 INFO     [llm_cl.data.preprocess:74] Using 395000 samples for training, which is 100.00% of the whole dataset.
+2026-09-30_21:22:22 INFO     [llm_cl.data.preprocess:102] Removed 3 samples with empty completion, 394997 samples left for training.
+2026-09-30_21:22:22 INFO     [llm_cl.data.preprocess:111] Process dataset: nvidia/OpenMathInstruct-2...
+2026-09-30_21:22:28 INFO     [llm_cl.data.preprocess:74] Using 200000 samples for training, which is 20.00% of the whole dataset.
+2026-09-30_21:22:30 INFO     [llm_cl.data.preprocess:102] Removed 176 samples with empty completion, 199824 samples left for training.
+2026-09-30_21:22:30 INFO     [llm_cl.data.preprocess:135] Finished preprocessing all datasets, and there are 594821 samples, 148706 batches in total.
+2026-09-30_21:22:30 INFO     [__main__:80] Optimizer:AdamW (
+Parameter Group 0
+    amsgrad: False
+    betas: [0.9, 0.95]
+    capturable: False
+    decoupled_weight_decay: True
+    differentiable: False
+    eps: 1e-08
+    foreach: None
+    fused: True
+    lr: 1e-05
+    maximize: False
+    weight_decay: 0
+
+Parameter Group 1
+    amsgrad: False
+    betas: [0.9, 0.95]
+    capturable: False
+    decoupled_weight_decay: True
+    differentiable: False
+    eps: 1e-08
+    foreach: None
+    fused: True
+    lr: 1e-05
+    maximize: False
+    weight_decay: 0.0
+).
+2026-09-30_21:22:35 INFO     [__main__:103] LR scheduler:<torch.optim.lr_scheduler.LambdaLR object at 0x153688409c40>.
+2026-09-30_21:22:53 INFO     [__main__:130] Epoch:[0/1] Global_Step:[1/4648] Step:[31/148706] Loss:0.831741 lr:1e-05 

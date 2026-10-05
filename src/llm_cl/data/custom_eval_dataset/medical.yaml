@@ -1,0 +1,48 @@
+group: medbench
+task:
+  - task: mmlu_clinical_knowledge
+    dataset_path: openlifescienceai/mmlu_clinical_knowledge
+    fewshot_split: dev
+  - task: mmlu_college_medicine
+    dataset_path: openlifescienceai/mmlu_college_medicine
+    fewshot_split: dev
+  - task: mmlu_college_biology
+    dataset_path: openlifescienceai/mmlu_college_biology
+    fewshot_split: dev
+  - task: mmlu_professional_medicine
+    dataset_path: openlifescienceai/mmlu_professional_medicine
+    fewshot_split: dev
+  - task: mmlu_anatomy
+    dataset_path: openlifescienceai/mmlu_anatomy
+    fewshot_split: dev
+  - task: mmlu_medical_genetics
+    dataset_path: openlifescienceai/mmlu_medical_genetics
+    fewshot_split: dev
+  - task: medqa
+    dataset_path: openlifescienceai/medqa
+    validation_split: dev
+  - task: medmcqa
+  - task: pubmedqa
+  - task: TsinghuaC3I/medXpertQA
+dataset_kwargs:
+  trust_remote_code: false
+output_type: multiple_choice
+validation_split: validation
+test_split: test
+
+doc_to_text: |-
+  The following are multiple choice questions (with answers).
+
+  {{ data["Question"].strip() }}
+  A. {{ data["Options"]["A"] }}
+  B. {{ data["Options"]["B"] }}
+  C. {{ data["Options"]["C"] }}
+  D. {{ data["Options"]["D"] }}
+  Answer:
+doc_to_choice: ["A", "B", "C", "D"]
+doc_to_target: "{{ data['Correct Option'] }}"
+
+metric_list:
+  - metric: acc
+    aggregation: mean
+    higher_is_better: true

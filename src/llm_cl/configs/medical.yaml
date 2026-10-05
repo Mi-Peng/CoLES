@@ -1,0 +1,76 @@
+run_id: ${time_stamp:}
+output_dir: output/sft/llama1b_medical_${run_id}
+seed: 42
+
+num_train_epochs: 1
+total_batch_size: 128
+num_gpus: 1
+
+save_steps: null
+save_accelerator_state: false
+resume_checkpoint: null
+
+enable_gradient_checkpointing: true
+accelerator_session:
+  gradient_accumulation_steps: ${idiv:${idiv:${total_batch_size},${num_gpus}}, ${data.batch_size}, 1}
+
+# ------- tokenizer ------- # 
+tokenizer:
+  name_or_path: ${model.name_or_path}
+  revision: ${model.revision}
+  use_fast: false
+  local_files_only: false
+
+# ------- model ------- #
+model:
+  name_or_path: meta-llama/Llama-3.2-1B
+  revision: main
+  attn_implementation: sdpa
+  local_files_only: false
+
+# -------- data -------- #
+data:
+  batch_size: 4
+  num_proc: 8
+  max_seq_length: 1024
+  load_from_cache_file: True
+  dataset:
+    - name: medalpaca/medical_meadow_medical_flashcards # 34k
+      data_ratio: 1.0
+      hf_dataset_kwargs:
+        path: ${data.dataset[0].name}
+        split: train
+    - name: medalpaca/medical_meadow_wikidoc # 10k
+      data_ratio: 1.0
+      hf_dataset_kwargs:
+        path: ${data.dataset[1].name}
+        split: train
+    - name: lavita/MedQuAD # 47.4k
+      data_ratio: 1.0
+      hf_dataset_kwargs:
+        path: ${data.dataset[2].name} 
+        split: train
+    - name: lavita/ChatDoctor-HealthCareMagic-100k # 100k
+      data_ratio: 1.0
+      hf_dataset_kwargs:
+        path: ${data.dataset[3].name}
+        split: train
+    - name: lavita/AlpaCare-MedInstruct-52k # 52k
+      data_ratio: 1.0
+      hf_dataset_kwargs:
+        path: ${data.dataset[4].name}
+        split: train
+# -------- optimizer -------- #
+optimizer:
+  name: adamw
+  kwargs:
+    lr: 1e-5
+    weight_decay: 0
+    betas: [0.9, 0.95]
+    fused: true
+
+# -------- scheduler -------- #
+scheduler:
+  name: constant
+  warmup_step: 0.0
+  min_factor: 0
