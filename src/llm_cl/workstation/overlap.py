@@ -65,12 +65,12 @@ def is_contaminated(text, ngram2index, index2tokens, n, lcs_threshold):
     return False
 
 
-def main(train_data_list, n=13, lcs_threshold=0.6):
+def overlap_main(train_data_list, n=13, lcs_threshold=0.6):
     test_data_list = []
     gsm8k = load_dataset("openai/gsm8k", "main", split="test")
     for item in gsm8k:
         test_data_list.append(item["question"])
-    math = load_dataset("HuggingFaceH4/MATH-500")
+    math = load_dataset("LuyiCui/MATH", split="test")
     for item in math:
         test_data_list.append(item["problem"])
     
@@ -81,8 +81,9 @@ def main(train_data_list, n=13, lcs_threshold=0.6):
     clean_train_idx = []
     contaminated_train_idx = []
     for train_idx, train_sample in enumerate(tqdm(train_data_list)):
-        if is_contaminated(train_sample, ngram2index, index2tokens, n, lcs_threshold)
-            contaminated_train_idx.append(idx)
+        if is_contaminated(train_sample, ngram2index, index2tokens, n, lcs_threshold):
+            contaminated_train_idx.append(train_idx)
         else:
-            clean_train_idx.append(idx)
+            clean_train_idx.append(train_idx)
     print(f"clean data num: {len(clean_train_idx)}, contaminated data num:{len(contaminated_train_idx)}")
+    return clean_train_idx, contaminated_train_idx

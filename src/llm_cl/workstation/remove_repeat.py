@@ -7,7 +7,7 @@ from tqdm import tqdm
 # import matplotlib.pyplot as plt
 import numpy as np
 
-def extract_answer(response):
+def extract_metamathQA_answer(response):
     # get then answer at the end "The answer is: X"
     match = re.search(r"The answer is:\s*(.+?)\s*$", response, re.DOTALL)
     if match:
@@ -15,7 +15,7 @@ def extract_answer(response):
     return None
 
 def is_null_sample(example):
-    return example["query"] == "" or extract_answer(example["response"]) == ""
+    return example["query"] == "" or extract_metamathQA_answer(example["response"]) == ""
 
 def has_same_answer(questions: list[dict]):
     ans_set = set()
@@ -55,11 +55,10 @@ def clean_metamathQA():
     # 3. check all the forward questions from the same original_question have the same answer:
     for oq in tqdm(oq2forward_data):
         assert has_same_answer(oq2forward_data[oq])
-    import ipdb; ipdb.set_trace()
     # save the forward question
     with open("forward_data.json", "w") as f:
         json.dump(oq2forward_data, f)
-    exit()
+    
     # 4. check all the query of backward question include the answer of its origianl_question:
     cnt = 0
     for oq in tqdm(oq2backward_data):
