@@ -4,7 +4,6 @@ import random
 from datasets import load_dataset
 from collections import defaultdict, Counter
 from tqdm import tqdm
-# import matplotlib.pyplot as plt
 import numpy as np
 
 def extract_metamathQA_answer(response):

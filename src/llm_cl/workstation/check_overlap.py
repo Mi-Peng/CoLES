@@ -65,14 +65,18 @@ def is_contaminated(text, ngram2index, index2tokens, n, lcs_threshold):
     return False
 
 
-def overlap_main(train_data_list, n=13, lcs_threshold=0.6):
-    test_data_list = []
-    gsm8k = load_dataset("openai/gsm8k", "main", split="test")
-    for item in gsm8k:
-        test_data_list.append(item["question"])
-    math = load_dataset("LuyiCui/MATH", split="test")
-    for item in math:
-        test_data_list.append(item["problem"])
+def check_overlap_main(train_data_list, test_data_list=None,n=13, lcs_threshold=0.6):
+    """
+    train_data_list & test_data_list: list of strings text.
+    """
+    if test_data_list is None:
+        test_data_list = []
+        gsm8k = load_dataset("openai/gsm8k", "main", split="test")
+        for item in gsm8k:
+            test_data_list.append(item["question"])
+        math = load_dataset("LuyiCui/MATH", split="test")
+        for item in math:
+            test_data_list.append(item["problem"])
     
     ngram2index, index2tokens = build_n_gram_hashmap(n, test_data_list)
     print(f"num of test data:{len(test_data_list)}.")
