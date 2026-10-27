@@ -1,0 +1,20 @@
+group: BFCL_v4_single_turn_calling
+task:
+- BFCL_v4_simple_python
+- BFCL_v4_simple_java
+- BFCL_v4_simple_javascript
+- BFCL_v4_multiple
+- BFCL_v4_parallel
+- BFCL_v4_parallel_multiple
+- BFCL_v4_live_simple
+- BFCL_v4_live_multiple
+- BFCL_v4_live_parallel
+- BFCL_v4_live_parallel_multiple
+- BFCL_v4_live_relevance
+
+aggregate_metric_list:
+- metric: bfcl_accuracy
+  aggregation: mean
+  weight_by_size: true
+metadata:
+  version: 1.0

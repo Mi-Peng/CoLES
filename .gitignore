@@ -1,1 +1,11 @@
-src/llm_cl/workstation/forward_data.json
+__pycache__/
+*.py[cod]
+*.egg-info/
+
+/output/
+
+/src/llm_cl/workstation/*/dataset
+/src/llm_cl/workstation/function_calling/bfcl_v4
+
+/training-*.log
+/evaling-*.log

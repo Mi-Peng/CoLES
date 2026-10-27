@@ -1,0 +1,3 @@
+include: _MATH_common.yaml
+task: MATH_geometry
+dataset_name: geometry

@@ -1,0 +1,3 @@
+include: _MATH_common.yaml
+task: MATH_number_theory
+dataset_name: number_theory

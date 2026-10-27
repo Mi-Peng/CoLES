@@ -1,0 +1,11 @@
+group: BFCL_v4_single_turn_irrelevant
+task:
+  - BFCL_v4_irrelevance
+  - BFCL_v4_live_irrelevance
+  
+aggregate_metric_list:
+- metric: bfcl_accuracy
+  aggregation: mean
+  weight_by_size: true
+metadata:
+  version: 1.0

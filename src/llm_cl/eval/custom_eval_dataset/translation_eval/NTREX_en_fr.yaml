@@ -1,0 +1,6 @@
+include: _translation_common.yaml
+task: NTREX_en_fr
+dataset_kwargs:
+  benchmark: ntrex
+  target_code: fr
+  revision: main

@@ -1,0 +1,3 @@
+include: _MATH_common.yaml
+task: MATH_algebra
+dataset_name: algebra

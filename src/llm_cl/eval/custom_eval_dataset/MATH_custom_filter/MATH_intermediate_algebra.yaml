@@ -1,0 +1,3 @@
+include: _MATH_common.yaml
+task: MATH_intermediate_algebra
+dataset_name: intermediate_algebra

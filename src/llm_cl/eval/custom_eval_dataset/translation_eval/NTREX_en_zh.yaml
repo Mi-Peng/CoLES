@@ -1,0 +1,6 @@
+include: _translation_common.yaml
+task: NTREX_en_zh
+dataset_kwargs:
+  benchmark: ntrex
+  target_code: zh
+  revision: main

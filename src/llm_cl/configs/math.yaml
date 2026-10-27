@@ -1,5 +1,5 @@
 run_id: ${time_stamp:}
-output_dir: output/sft/llama1b_math_${run_id}
+output_dir: /scratch/pawsey1015/pmi/llm_cl/output/sft/llama1b_math_${run_id}
 seed: 42
 
 num_train_epochs: 1
@@ -35,16 +35,11 @@ data:
   max_seq_length: 1024
   load_from_cache_file: True
   dataset:
-    - name: meta-math/MetaMathQA
+    - name: hfpengmi0041/cl-math
       data_ratio: 1.0
       hf_dataset_kwargs:
         path: ${data.dataset[0].name}
         split: train
-    - name: nvidia/OpenMathInstruct-2
-      data_ratio: 0.2
-      hf_dataset_kwargs:
-        path: ${data.dataset[1].name}
-        split: train_1M
 
 # -------- optimizer -------- #
 optimizer:
@@ -60,4 +55,3 @@ scheduler:
   name: constant
   warmup_step: 0.0
   min_factor: 0
-

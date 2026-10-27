@@ -1,0 +1,4 @@
+include: _BFCL_common.yaml
+task: BFCL_v4_live_irrelevance
+dataset_kwargs:
+  category: live_irrelevance

@@ -1,4 +1,21 @@
 {
+    "hfpengmi0041/cl-math": {
+        "prompt": "Question:{problem}\n\nAnswer:",
+        "completion": "{solution}"
+    },
+    "hfpengmi0041/cl-code": {
+        "prompt": "{problem}\n\n",
+        "completion": "{solution}"
+    },
+    "hfpengmi0041/cl-function_call": {
+        "prompt": "Select tools to fulfill the user request.\n\nReturn only a valid JSON array of function calls. Each call must contain a \"name\" field and an \"arguments\" object.\nUse only the available tools and follow their parameter definitions. Do not invent missing required parameter values. Return all necessary independent calls.\nIf no tools are available, no tool can fulfill the request, or required information is missing, return [].\nDo not include explanations or Markdown code fences.\n\nAvailable tools:\n{tools}\n\nUser request:\n{query}\n\nAnswer:\n",
+        "completion": "{answer}"
+    },
+    "hfpengmi0041/cl-translation": {
+        "prompt": "Translate the following text from {source_language} to {target_language}:\nReturn only the translation, without explanations.\n\nText:\n{source_text}\n\nTranslation:\n",
+        "completion": "{target_text}"
+    },
+
     "meta-math/MetaMathQA": {
         "prompt": "Question:{query}\n\nAnswer:",
         "completion": "{response}"

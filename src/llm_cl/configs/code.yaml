@@ -1,5 +1,5 @@
 run_id: ${time_stamp:}
-output_dir: output/sft/llama1b_code_${run_id}
+output_dir: /scratch/pawsey1015/pmi/llm_cl/output/sft/llama3b_code_${run_id}
 seed: 42
 
 num_train_epochs: 1
@@ -23,7 +23,7 @@ tokenizer:
 
 # ------- model ------- #
 model:
-  name_or_path: meta-llama/Llama-3.2-1B
+  name_or_path: meta-llama/Llama-3.2-3B
   revision: main
   attn_implementation: sdpa
   local_files_only: false
@@ -35,20 +35,10 @@ data:
   max_seq_length: 1024
   load_from_cache_file: True
   dataset:
-    - name: ise-uiuc/Magicoder-Evol-Instruct-110K
+    - name: hfpengmi0041/cl-code
       data_ratio: 1.0
       hf_dataset_kwargs:
         path: ${data.dataset[0].name}
-        split: train
-    - name: ise-uiuc/Magicoder-OSS-Instruct-75K
-      data_ratio: 1.0
-      hf_dataset_kwargs:
-        path: ${data.dataset[1].name}
-        split: train
-    - name: m-a-p/CodeFeedback-Filtered-Instruction
-      data_ratio: 1.0
-      hf_dataset_kwargs:
-        path: ${data.dataset[2].name}
         split: train
 
 # -------- optimizer -------- #

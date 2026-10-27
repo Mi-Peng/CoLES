@@ -1,0 +1,4 @@
+include: _BFCL_common.yaml
+task: BFCL_v4_multiple
+dataset_kwargs:
+  category: multiple

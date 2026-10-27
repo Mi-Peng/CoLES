@@ -1,0 +1,4 @@
+include: _BFCL_common.yaml
+task: BFCL_v4_live_parallel_multiple
+dataset_kwargs:
+  category: live_parallel_multiple

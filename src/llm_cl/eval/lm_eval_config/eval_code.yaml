@@ -1,0 +1,15 @@
+model: hf
+model_args:
+  pretrained: /scratch/pawsey1015/pmi/llm_cl/output/sft/llama1b_code2_2026-10-24_22-56-02/checkpoint_final/model4inference
+  dtype: bfloat16
+tasks:
+  - humaneval
+  - mbpp
+batch_size: 16
+device: cuda:0
+output_path: /scratch/pawsey1015/pmi/llm_cl/output/sft/llama1b_code2_2026-10-24_22-56-02/code.json
+seed: [0, 1234, 1234, 1234]
+
+confirm_run_unsafe_code: true
+apply_chat_template: false
+log_samples: true

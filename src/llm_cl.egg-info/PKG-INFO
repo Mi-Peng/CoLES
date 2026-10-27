@@ -1,5 +1,0 @@
-Metadata-Version: 2.4
-Name: llm_cl
-Version: 0.1.0
-Summary: Project for LLM Continual Learning(Supervised FineTuning)
-Requires-Dist: torch>=2.0.0

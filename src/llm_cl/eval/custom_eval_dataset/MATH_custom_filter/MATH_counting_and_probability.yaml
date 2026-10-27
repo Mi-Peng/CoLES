@@ -1,0 +1,3 @@
+include: _MATH_common.yaml
+task: MATH_counting_and_probability
+dataset_name: counting_and_probability

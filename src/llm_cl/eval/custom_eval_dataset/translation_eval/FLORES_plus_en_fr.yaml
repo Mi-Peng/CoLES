@@ -1,0 +1,6 @@
+include: _translation_common.yaml
+task: FLORES_plus_en_fr
+dataset_kwargs:
+  benchmark: flores
+  target_code: fr
+  revision: main

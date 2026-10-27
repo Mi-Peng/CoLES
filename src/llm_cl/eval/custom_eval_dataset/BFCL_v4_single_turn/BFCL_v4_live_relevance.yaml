@@ -1,0 +1,4 @@
+include: _BFCL_common.yaml
+task: BFCL_v4_live_relevance
+dataset_kwargs:
+  category: live_relevance

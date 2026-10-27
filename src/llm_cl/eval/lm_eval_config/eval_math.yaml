@@ -1,0 +1,16 @@
+include_path: /scratch/pawsey1015/pmi/llm_cl/src/llm_cl/eval/custom_eval_dataset/MATH_custom_filter
+
+model: hf
+model_args:
+  pretrained: meta-llama/Llama-3.1-8B
+  dtype: bfloat16
+tasks:
+  - gsm8k
+  - MATH_custom_filter
+batch_size: 16
+device: cuda:0
+output_path: /scratch/pawsey1015/pmi/llm_cl/output/pretrain/llama8b/math/math.json
+seed: [0, 1234, 1234, 1234]
+
+apply_chat_template: false
+log_samples: false
