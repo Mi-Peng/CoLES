@@ -1,11 +1,13 @@
 #!/bin/bash --login
-
+#SBATCH --job-name=eval_math
 #SBATCH --account=pawsey1015-gpu
 #SBATCH --partition=gpu
 #SBATCH --nodes=1
+#SBATCH --ntasks=1
 #SBATCH --gres=gpu:1
-#SBATCH --time=12:00:00
-#SBATCH --output=evaling-%j.log
+#SBATCH --time=2:00:00
+#SBATCH --output=%x-%j.out
+#SBATCH --error=%x-%j.err
 
 
 export NUM_GPUS_FROM_SLURM=$SLURM_GPUS_ON_NODE
@@ -22,11 +24,17 @@ mkdir -p $TMPDIR
 export NUM_GPUS="${NUM_GPUS_FROM_SLURM:-1}"
 
 
+EVAL_DIR="$(realpath "${1:?please provide output directory as the first argument}")"
+LM_EVAL_HARNESS_MODEL_PATH="${2:-${EVAL_DIR}/checkpoint_final/model4inference}"
+LM_EVAL_HARNESS_OUTPUT_PATH="${EVAL_DIR}/function_call/function_call.json"
+
 export HF_ALLOW_CODE_EVAL=1
 singularity exec \
     /software/setonix/2025.08/containers/sifs/quay.io/pawsey/pytorch/2.7.1-rocm6.3.3/quay.io-pawsey-pytorch-2.7.1-rocm6.3.3-sha256:c595ccd9bd0dcb2809b543b9db6520a148881763213ea51b38780e93ab2ae08a.sif \
     bash -c '
         set -e
         source /scratch/pawsey1015/pmi/my_venv/llm_eval/bin/activate
-        exec lm-eval "$@"
-    ' bash "$@"
+        exec lm-eval --config /scratch/pawsey1015/pmi/llm_cl/src/llm_cl/eval/lm_eval_config/eval_BFCL_v4.yaml \
+        --model_args "pretrained=$1,dtype=bfloat16" \
+        --output_path "$2"
+    ' bash "$LM_EVAL_HARNESS_MODEL_PATH" "$LM_EVAL_HARNESS_OUTPUT_PATH"

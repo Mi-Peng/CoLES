@@ -8,4 +8,5 @@ __pycache__/
 /src/llm_cl/workstation/function_calling/bfcl_v4
 
 /training-*.log
-/evaling-*.log
+/evaling-*.log/src/llm_cl/workstation/multilingual/news_commentary_*_hy.jsonl
+/src/llm_cl/workstation/multilingual/news_commentary_*_comet.jsonl

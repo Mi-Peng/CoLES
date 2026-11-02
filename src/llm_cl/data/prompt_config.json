@@ -15,6 +15,10 @@
         "prompt": "Translate the following text from {source_language} to {target_language}:\nReturn only the translation, without explanations.\n\nText:\n{source_text}\n\nTranslation:\n",
         "completion": "{target_text}"
     },
+    "hfpengmi0041/cl-medical": {
+        "prompt": "Question:{question}\n\nAnswer:",
+        "completion": "{answer}\nExplanation:{response}"
+    },
 
     "meta-math/MetaMathQA": {
         "prompt": "Question:{query}\n\nAnswer:",

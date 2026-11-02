@@ -1,8 +1,0 @@
-group: translation_en_zh_fr
-task:
-  - NTREX_en_zh
-  - NTREX_en_fr
-  - FLORES_plus_en_zh
-  - FLORES_plus_en_fr
-metadata:
-  version: 1.0

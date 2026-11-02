@@ -10,8 +10,6 @@ from abc import abstractmethod
 from datasets import load_dataset, Features, Value
 
 from llm_cl.workstation.utils import DatasetBase, TaskBase
-from llm_cl.workstation.check_overlap import nGramLCS, FastminHashLSH
-
 
 class MathDataset(DatasetBase):
     features = Features({
@@ -252,7 +250,6 @@ class DartMathHardDataset(MathDataset):
             groups[sample["problem"]].append(
                 (idx, sample["expected_answer"])
             )
-
         selected_indices = []
         for sample_list in groups.values():
             num_sample = len(sample_list)
@@ -364,11 +361,12 @@ class MathTask(TaskBase):
         return tuple(_test_text_list)
 
 if __name__ == "__main__":
-    task = MathTask.build(2026)
-    task.save_to_disk("dataset")
-    task.push_to_hub(
-        repo_id="hfpengmi0041/cl-math",
-        private=False,
-    )
-
-    
+    # task = MathTask.build(2026)
+    # task.save_to_disk("dataset")
+    # task.push_to_hub(
+    #     repo_id="hfpengmi0041/cl-math",
+    #     private=False,
+    # )
+    ds = DartMathHardDataset()
+    ds.map().filter()
+    ds.sample()

@@ -1,5 +1,5 @@
 run_id: ${time_stamp:}
-output_dir: /scratch/pawsey1015/pmi/llm_cl/output/sft/llama3b_functioncall_${run_id}
+output_dir: /scratch/pawsey1015/pmi/llm_cl/output/sft/qwen4b_functioncall_${run_id}
 seed: 42
 
 num_train_epochs: 1
@@ -23,7 +23,7 @@ tokenizer:
 
 # ------- model ------- #
 model:
-  name_or_path: meta-llama/Llama-3.2-3B
+  name_or_path: Qwen/Qwen3-4B-Base
   revision: main
   attn_implementation: sdpa
   local_files_only: false

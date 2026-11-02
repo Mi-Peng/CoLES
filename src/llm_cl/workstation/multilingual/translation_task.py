@@ -1,12 +1,14 @@
+import json
+import os
 import random
 import unicodedata
+from pathlib import Path
 from functools import cached_property
 from tqdm import tqdm
 
 from datasets import load_dataset, Features, Value
 
 from llm_cl.workstation.utils import DatasetBase, TaskBase
-
 TARGET_LANGUAGES = {
     "zh": "Chinese",
     "fr": "French",
@@ -36,6 +38,7 @@ class NewsCommentaryDataset(DatasetBase):
         "target_text": Value("string"),
         "source_language": Value("string"),
         "target_language": Value("string"),
+        "translation_score": Value("float32"),
         "source": Value("string"),
         "raw_index": Value("string"),
     })
@@ -43,23 +46,54 @@ class NewsCommentaryDataset(DatasetBase):
         "n": 8,
         "lcs_threshold": 0.6
     }
-    def __init__(self, target_code):
+    def __init__(self, target_code, score_path=None, improvement_threshold=0.1):
         self.target_code = target_code
         self.pair = f"en-{target_code}"
         self.hf_datasets_kwargs = {
             "name": self.pair,
             "split": "train",
         }
+
+        #
+        self.translations_w_score = {}
+        if score_path is not None:
+            with open(score_path, "r", encoding="utf-8") as f:
+                for line in f:
+                    if not line.strip():
+                        continue
+
+                    sample = json.loads(line)
+                    key = (sample["source_text"], sample["target_text"])
+                    if (sample["hy_score"] - sample["target_score"]>= improvement_threshold):
+                        self.translations_w_score[key] = (
+                            sample["hy_text"],
+                            sample["hy_score"],
+                        )
+                    else:
+                        self.translations_w_score[key] = (
+                            sample["target_text"],
+                            sample["target_score"],
+                        )
         super().__init__()
+
 
     def map_fn(self, examples, indices):
         output = {name: [] for name in self.features}
         for raw_index, translation in zip(indices, examples["translation"]):
+            source_text = translation["en"]
+            original_target = translation[self.target_code]
+
+            target_text, score = self.translations_w_score.get(
+                (source_text, original_target),
+                (original_target, None),
+            )
+
             row = {
-                "source_text": translation["en"],
-                "target_text": translation[self.target_code],
+                "source_text": source_text,
+                "target_text": target_text,
                 "source_language": "English",
                 "target_language": TARGET_LANGUAGES[self.target_code],
+                "translation_score": score,
                 "source": self.collection,
                 "raw_index": (
                     f"{self.collection}|{self.pair}|{raw_index}"
@@ -69,6 +103,10 @@ class NewsCommentaryDataset(DatasetBase):
                 output[key].append(value)
         return output
     def filter_fn(self, sample):
+        score = sample["translation_score"]
+        if score is not None and score <= 0.5:
+            return False
+
         for text_key, language_key in (
             ("source_text", "source_language"),
             ("target_text", "target_language"),
@@ -78,7 +116,7 @@ class NewsCommentaryDataset(DatasetBase):
                 return False
             if language_char_ratio(text, sample[language_key]) < 0.9:
                 return False
-        return True
+        return len(sample["source_text"].split()) >= 8
     def get_text_list(self):
         return [
             sample["source_text"] + "\n\n" + sample["target_text"]
@@ -92,13 +130,14 @@ class NewsCommentaryDataset(DatasetBase):
         print(f"[{self.collection}]num sampled sample: {len(selected_indices)}")
         self.ds = self.ds.select(selected_indices)
         return selected_indices
-
+        
 class TranslationTask(TaskBase):
     features = Features({
         "source_text": Value("string"),
         "target_text": Value("string"),
         "source_language": Value("string"),
         "target_language": Value("string"),
+        "translation_score": Value("float32"),
         "source": Value("string"),
         "raw_index": Value("string"),
     })
@@ -110,8 +149,16 @@ class TranslationTask(TaskBase):
     total_sample_size = 100_000
     def __init__(self):
         self.dataset_list = [
-            NewsCommentaryDataset("zh"),
-            NewsCommentaryDataset("fr"),
+            NewsCommentaryDataset(
+                "zh",
+                score_path="./news_commentary_en_zh_comet.jsonl",
+                improvement_threshold=0.2,
+            ),
+            NewsCommentaryDataset(
+                "fr",
+                score_path="./news_commentary_en_fr_comet.jsonl",
+                improvement_threshold=0.1,
+            ),
         ]
         super().__init__()
     

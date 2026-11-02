@@ -2,13 +2,13 @@ include_path: /scratch/pawsey1015/pmi/llm_cl/src/llm_cl/eval/custom_eval_dataset
 
 model: hf
 model_args:
-  pretrained: /scratch/pawsey1015/pmi/llm_cl/output/sft/llama1b_code_2026-10-23_21-37-27/checkpoint_final/model4inference
+  pretrained: meta-llama/Llama-3.2-1B
   dtype: bfloat16
 tasks:
   - bigcodebench_instruct_predict
 batch_size: 16
 device: cuda:0
-output_path: /scratch/pawsey1015/pmi/llm_cl/output/sft/llama1b_code_2026-10-23_21-37-27/bigcode/predictions
+output_path: /scratch/pawsey1015/pmi/llm_cl/output/pretrain/llama1b/code/bigcode/predictions
 seed: [0, 1234, 1234, 1234]
 
 confirm_run_unsafe_code: true

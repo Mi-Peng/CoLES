@@ -1,18 +1,16 @@
+include_path: /scratch/pawsey1015/pmi/llm_cl/src/llm_cl/eval/custom_eval_dataset/medical_options
+
 model: hf
 model_args:
-  # pretrained: /scratch/pawsey1015/pmi/llm_cl/output/sft/llama1b_math_2026-09-18_21-28-05/checkpoint_final/model4inference
-  pretrained: meta-llama/Llama-3.2-1B
+  pretrained: /scratch/pawsey1015/pmi/llm_cl/output/sft/qwen1.7b_remedical_2026-10-29_15-04-51/checkpoint_final/model4inference
   dtype: bfloat16
-# output_path: /scratch/pawsey1015/pmi/llm_cl/output/sft/llama1b_math_2026-09-18_21-28-05/results.json
-output_path: /scratch/pawsey1015/pmi/llm_cl/output/sft/llama1b_pretrained_result.json
+
 tasks:
-  - math_gsm8k
-  - gsm8k
-  - humaneval
-  - mbpp
-  - humaneval_plus
-  - mbpp_plus
-include_path: /scratch/pawsey1015/pmi/llm_cl/src/llm_cl/data/custom_eval_dataset
-confirm_run_unsafe_code: true
-batch_size: 8
+  - medical_multichoice
+batch_size: 16
+device: cuda
+output_path: /scratch/pawsey1015/pmi/llm_cl/output/sft/qwen1.7b_remedical_2026-10-29_15-04-51/medical/medical.json
+seed: [0, 1234, 1234, 1234]
+
+apply_chat_template: false
 log_samples: true

@@ -13,6 +13,8 @@ filter_list:
       - function: !function MATH_answer_utils.MathFinalAnswerFilter
       - function: take_first
 generation_kwargs:
+  max_new_tokens: 256
+  max_gen_toks: 256
   until:
     - "Problem:"
   do_sample: false
