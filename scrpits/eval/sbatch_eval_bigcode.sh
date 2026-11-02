@@ -20,10 +20,11 @@ module load pawseyenv/2025.08
 module load pytorch/2.7.1-rocm6.3.3
 PYTORCH_SIF_PATH="/software/setonix/2025.08/containers/sifs/quay.io/pawsey/pytorch/2.7.1-rocm6.3.3/quay.io-pawsey-pytorch-2.7.1-rocm6.3.3-sha256:c595ccd9bd0dcb2809b543b9db6520a148881763213ea51b38780e93ab2ae08a.sif"
 LM_EVAL_HARNESS_MODEL_PATH="${2:-${EVAL_DIR}/checkpoint_final/model4inference}"
-LM_EVAL_HARNESS_OUTPUT_PATH="${EVAL_DIR}/code/bigcode/predictions"
-mkdir -p "$LM_EVAL_HARNESS_OUTPUT_PATH"
+LM_EVAL_HARNESS_OUTPUT_DIR="${EVAL_DIR}/code/bigcode/predictions"
+LM_EVAL_HARNESS_OUTPUT_PATH="${LM_EVAL_HARNESS_OUTPUT_DIR}/results.json"
+mkdir -p "$LM_EVAL_HARNESS_OUTPUT_DIR"
 
-if compgen -G "${LM_EVAL_HARNESS_OUTPUT_PATH}/samples_bigcodebench_instruct_predict_*.jsonl" > /dev/null; then
+if compgen -G "${LM_EVAL_HARNESS_OUTPUT_DIR}/samples_bigcodebench_instruct_predict_*.jsonl" > /dev/null; then
     echo "Existing samples found; skipping inference."
 else
     singularity exec \
