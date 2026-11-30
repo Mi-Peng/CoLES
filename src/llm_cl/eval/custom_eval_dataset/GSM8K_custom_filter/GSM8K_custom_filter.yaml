@@ -1,0 +1,33 @@
+# lm-eval's gsm8k (same data, prompt, 5-shot, stop words), scored with the MATH_custom_filter
+# answer extraction ("####", "the answer is", \boxed{}) instead of strict-match / flexible-extract.
+task: GSM8K_custom_filter
+dataset_path: openai/gsm8k
+dataset_name: main
+output_type: generate_until
+training_split: train
+fewshot_split: train
+test_split: test
+num_fewshot: 5
+doc_to_text: "Question: {{question}}\nAnswer:"
+doc_to_target: "{{answer}}"
+process_results: !function GSM8K_answer_utils.process_results
+filter_list:
+  - name: final_answer_v1
+    filter:
+      - function: !function GSM8K_answer_utils.GSM8KFinalAnswerFilter
+      - function: take_first
+metric_list:
+  - metric: exact_match
+    aggregation: mean
+    higher_is_better: true
+generation_kwargs:
+  until:
+    - "Question:"
+    - "</s>"
+    - "<|im_end|>"
+  do_sample: false
+  temperature: 0.0
+  max_gen_toks: 1024
+repeats: 1
+metadata:
+  version: 1.0

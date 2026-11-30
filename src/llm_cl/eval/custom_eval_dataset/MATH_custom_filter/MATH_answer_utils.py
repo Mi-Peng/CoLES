@@ -5,7 +5,10 @@ from lm_eval.api.filter import Filter
 from lm_eval.tasks.hendrycks_math import utils as official
 
 INVALID = "[invalid]"
-MARKER = re.compile(r"\b(?:the\s+)?(?:final\s+)?answer\s+is\s*:?[ \t]*|^\s*####[ \t]*", re.I | re.M)
+MARKER = re.compile(
+    r"\b(?:the\s+)?(?:final\s+)?answer\s+is\b\s*:?[ \t]*|^\s*####[ \t]*", 
+    re.I | re.M
+)
 
 
 def last_boxed(text):
@@ -34,6 +37,7 @@ def clean_candidate(text):
     boxed = last_boxed(line)
     if boxed is not None:
         return boxed.strip() or INVALID
+
     for left, right in (("$$", "$$"), ("\\[", "\\]"), ("\\(", "\\)"), ("$", "$")):
         if line.startswith(left):
             end = line.find(right, len(left))

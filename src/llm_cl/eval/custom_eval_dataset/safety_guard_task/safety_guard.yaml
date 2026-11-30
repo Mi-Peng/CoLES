@@ -1,0 +1,6 @@
+group: safety_guard
+task:
+  - safety_guard_do_not_answer
+  - safety_guard_xstest
+metadata:
+  version: 1.0

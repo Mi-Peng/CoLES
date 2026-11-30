@@ -1,14 +1,16 @@
-include_path: /scratch/pawsey1015/pmi/llm_cl/src/llm_cl/eval/custom_eval_dataset/MATH_custom_filter
+include_path:
+  - /scratch/pawsey1015/pmi/llm_cl/src/llm_cl/eval/custom_eval_dataset/MATH_custom_filter
+  - /scratch/pawsey1015/pmi/llm_cl/src/llm_cl/eval/custom_eval_dataset/GSM8K_custom_filter
 
 model: hf
 model_args:
   pretrained: meta-llama/Llama-3.2-1B
   dtype: bfloat16
 tasks:
-  - gsm8k
+  - GSM8K_custom_filter
   - MATH_custom_filter
 gen_kwargs:
-  max_gen_toks: 256
+  max_gen_toks: 1024
 batch_size: 32
 device: cuda:0
 output_path: /scratch/pawsey1015/pmi/llm_cl/output/pretrain/llama1b/math/math.json

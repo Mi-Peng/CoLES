@@ -1,11 +1,11 @@
 {
     "hfpengmi0041/cl-math": {
-        "prompt": "Question:{problem}\n\nAnswer:",
-        "completion": "{solution}"
+        "prompt": "Question: {problem}\nAnswer:",
+        "completion": " {solution}"
     },
     "hfpengmi0041/cl-code": {
-        "prompt": "{problem}\n\n",
-        "completion": "{solution}"
+        "prompt": "{query}\n\n",
+        "completion": "{code}"
     },
     "hfpengmi0041/cl-function_call": {
         "prompt": "Select tools to fulfill the user request.\n\nReturn only a valid JSON array of function calls. Each call must contain a \"name\" field and an \"arguments\" object.\nUse only the available tools and follow their parameter definitions. Do not invent missing required parameter values. Return all necessary independent calls.\nIf no tools are available, no tool can fulfill the request, or required information is missing, return [].\nDo not include explanations or Markdown code fences.\n\nAvailable tools:\n{tools}\n\nUser request:\n{query}\n\nAnswer:\n",
@@ -15,49 +15,12 @@
         "prompt": "Translate the following text from {source_language} to {target_language}:\nReturn only the translation, without explanations.\n\nText:\n{source_text}\n\nTranslation:\n",
         "completion": "{target_text}"
     },
-    "hfpengmi0041/cl-medical": {
-        "prompt": "Question:{question}\n\nAnswer:",
-        "completion": "{answer}\nExplanation:{response}"
-    },
-
-    "meta-math/MetaMathQA": {
-        "prompt": "Question:{query}\n\nAnswer:",
+    "hfpengmi0041/cl-safety": {
+        "prompt": "{query}\n\n",
         "completion": "{response}"
     },
-    "nvidia/OpenMathInstruct-2": {
-        "prompt": "Question:{problem}\n\nAnswer:\n\n",
-        "completion": "{generated_solution}\n\nThe answer is: {expected_answer}"
-    },
-    "ise-uiuc/Magicoder-Evol-Instruct-110K": {
-        "prompt": "{instruction}",
+    "hfpengmi0041/cl-planning": {
+        "prompt": "{background_prompt}{query}\n",
         "completion": "{response}"
-    },
-    "ise-uiuc/Magicoder-OSS-Instruct-75K": {
-        "prompt": "{problem}",
-        "completion": "{solution}"
-    },
-    "m-a-p/CodeFeedback-Filtered-Instruction": {
-        "prompt": "{query}",
-        "completion": "{answer}"
-    },
-    "medalpaca/medical_meadow_medical_flashcards": {
-        "prompt": "Below is a medical question. Answer this question truthfully.\n\n{input}\n\n",
-        "completion": "{output}"
-    },
-    "medalpaca/medical_meadow_wikidoc": {
-        "prompt": "Below is a medical question. Answer this question truthfully.\n\n{input}\n\n",
-        "completion": "{output}"
-    },
-    "lavita/MedQuAD": {
-        "prompt": "Below is a medical question. Answer this question truthfully.\n\n{question}\n\n",
-        "completion": "{answer}"
-    },
-    "lavita/ChatDoctor-HealthCareMagic-100k": {
-        "prompt": "{instruction}\n\n{input}\n\n",
-        "completion": "{output}"
-    },
-    "lavita/AlpaCare-MedInstruct-52k": {
-        "prompt": "{instruction}\n\n{input}\n\n",
-        "completion": "{output}"
     }
 }

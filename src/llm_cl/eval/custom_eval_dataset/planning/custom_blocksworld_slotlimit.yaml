@@ -1,0 +1,3 @@
+include: _blocksworld_common.yaml
+task: custom_blocksworld_slotlimit
+custom_dataset: !function blocksworld_utils.load_blocksworld_slotlimit

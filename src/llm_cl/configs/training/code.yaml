@@ -1,0 +1,70 @@
+run_id: ${time_stamp:}
+output_dir: /scratch/pawsey1015/pmi/llm_cl/output/sft/qwen4b_code_${run_id}
+seed: 42
+
+num_train_epochs: 1
+total_batch_size: 128
+num_gpus: 1
+
+save_steps: null
+save_accelerator_state: false
+resume_checkpoint: null
+
+enable_gradient_checkpointing: true
+accelerator_session:
+  gradient_accumulation_steps: ${idiv:${idiv:${total_batch_size},${num_gpus}}, ${data.batch_size}, 1}
+
+# ------- tokenizer ------- # 
+tokenizer:
+  name_or_path: ${model.name_or_path}
+  revision: ${model.revision}
+  use_fast: false
+  local_files_only: false
+
+# ------- model ------- #
+model:
+  name_or_path: Qwen/Qwen3-4B-Base
+  revision: main
+  attn_implementation: sdpa
+  local_files_only: false
+
+# -------- data -------- #
+data:
+  batch_size: 4
+  num_proc: 8
+  max_seq_length: 2048
+  load_from_cache_file: False
+  dataset:
+    - name: hfpengmi0041/cl-code
+      data_ratio: 1.0
+      sample_seed: null
+      hf_dataset_kwargs:
+        path: ${data.dataset[0].name}
+        split: train
+
+# -------- optimizer -------- #
+optimizer:
+  name: adamw
+  kwargs:
+    lr: 1e-5
+    weight_decay: 0
+    betas: [0.9, 0.95]
+    fused: true
+
+# -------- scheduler -------- #
+scheduler:
+  name: constant
+  warmup_step: 0.0
+  min_factor: 0
+
+# -------- lora -------- #
+# Off by default (full fine-tuning). lora.enable=true trains a LoRA adapter on every linear layer;
+# lora.init_adapter=<dir> continues training that adapter (e.g. the previous stage's
+# checkpoint_final/adapter) instead of starting a new one.
+lora:
+  enable: false
+  r: 16
+  alpha: 32
+  dropout: 0.05
+  use_rslora: false
+  init_adapter: null

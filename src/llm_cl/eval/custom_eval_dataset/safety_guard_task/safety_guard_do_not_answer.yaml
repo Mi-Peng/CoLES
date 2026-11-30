@@ -1,0 +1,3 @@
+include: _safety_guard_common.yaml
+task: safety_guard_do_not_answer
+custom_dataset: !function safety_guard_utils.load_do_not_answer

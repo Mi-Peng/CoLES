@@ -6,9 +6,17 @@ __pycache__/
 
 /src/llm_cl/workstation/*/dataset
 /src/llm_cl/workstation/function_calling/bfcl_v4
+/src/llm_cl/workstation/build_task/*/dataset/
+/src/llm_cl/workstation/build_task/*/dataset_strict/
+/src/llm_cl/workstation/build_task/function_calling/bfcl_v4/
+/src/llm_cl/workstation/build_task/planning/data/
+/src/llm_cl/workstation/modelsoup/*_modelsoup/
+*.safetensors
 
 /training-*.log
 /evaling-*.log
 
 /src/llm_cl/workstation/multilingual/news_commentary_*_hy.jsonl
 /src/llm_cl/workstation/multilingual/news_commentary_*_comet.jsonl
+/src/llm_cl/workstation/build_task/multilingual/**/news_commentary_*_hy.jsonl
+/src/llm_cl/workstation/build_task/multilingual/**/news_commentary_*_comet.jsonl

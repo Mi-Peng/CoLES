@@ -1,0 +1,12 @@
+# plan_accuracy of each task, plus their unweighted mean (each task counts once, whatever its size).
+group: blocksworld_all
+task:
+- planbench_blocksworld
+- custom_blocksworld_moreblocks
+- custom_blocksworld_slotlimit
+aggregate_metric_list:
+- metric: plan_accuracy
+  aggregation: mean
+  weight_by_size: false
+metadata:
+  version: 1.0

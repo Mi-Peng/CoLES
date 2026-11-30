@@ -1,0 +1,22 @@
+test_split: test
+training_split: null
+validation_split: null
+output_type: generate_until
+num_fewshot: 0   # still one-shot: the solved example is already in the prompt (see doc_to_text)
+repeats: 1
+doc_to_text: !function blocksworld_utils.doc_to_text
+doc_to_target: !function blocksworld_utils.doc_to_target
+process_results: !function blocksworld_utils.process_results
+metric_list:
+  - metric: plan_accuracy
+    aggregation: mean
+    higher_is_better: true
+generation_kwargs:
+  do_sample: false
+  until:
+    - "[PLAN END]"
+    - "[STATEMENT]"
+  max_new_tokens: 512
+  max_gen_toks: 512
+metadata:
+  version: 1.0

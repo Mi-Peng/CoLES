@@ -1,1 +1,1 @@
-from .configs import load_config
+from .training import load_config

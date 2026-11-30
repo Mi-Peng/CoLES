@@ -23,7 +23,7 @@ CONFIGS = {
 }
 
 TRAIN_PROMPT = (
-    "Translate the following text from {source_language} to {target_language}.\n"
+    "Translate the following text from {source_language} to {target_language}:\n"
     "Return only the translation, without explanations.\n\n"
     "Text:\n{source_text}\n\n"
     "Translation:\n"
@@ -96,8 +96,12 @@ def doc_to_target(doc):
 def process_results(doc, results):
     if len(results) != 1 or not isinstance(results[0], str):
         raise ValueError("Expected exactly one generated string")
-    item = (doc["target_text"].strip(), results[0].strip(), doc["target_code"])
-    return {"bleu": item, "chrf": item}
+    item = (
+        doc["target_text"].strip(), 
+        results[0].strip(), 
+        doc["target_code"]
+    )
+    return {"bleu": item}
 
 
 def _unpack(items):

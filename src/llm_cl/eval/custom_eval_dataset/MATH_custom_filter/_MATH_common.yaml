@@ -4,7 +4,7 @@ output_type: generate_until
 training_split: train
 test_split: test
 num_fewshot: 0
-doc_to_text: "Problem: {{problem}}\nAnswer:"
+doc_to_text: "Question: {{problem}}\nAnswer:"
 doc_to_target: "{{answer}}"
 process_results: !function MATH_answer_utils.process_results
 filter_list:
@@ -13,10 +13,10 @@ filter_list:
       - function: !function MATH_answer_utils.MathFinalAnswerFilter
       - function: take_first
 generation_kwargs:
-  max_new_tokens: 256
-  max_gen_toks: 256
+  max_new_tokens: 1024
+  max_gen_toks: 1024
   until:
-    - "Problem:"
+    - "Question:"
   do_sample: false
   temperature: 0
 metric_list:

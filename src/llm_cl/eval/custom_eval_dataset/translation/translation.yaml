@@ -9,9 +9,6 @@ aggregate_metric_list:
   - metric: bleu
     aggregation: mean
     weight_by_size: false
-  - metric: chrf
-    aggregation: mean
-    weight_by_size: false
 
 metadata:
   version: 1.0
