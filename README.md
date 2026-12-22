@@ -35,14 +35,14 @@ mkdir -p output/configs
 
 [CoLES](https://huggingface.co/datasets/hfpengmi0041/CoLES) uses one Hugging Face configuration per task. Each keeps its original columns. The `train` splits contain **520,000 examples** in total. For smaller runs, use `sub10k` instead. Its 10,000 examples per task are drawn from `train`, so do not combine the two splits.
 
-| Stage | Task configuration | Train | sub10k |
-|---|---|---:|---:|
-| 1 | [`safety`](https://huggingface.co/datasets/hfpengmi0041/CoLES/viewer/safety/train) | 100,000 | 10,000 |
-| 2 | [`math`](https://huggingface.co/datasets/hfpengmi0041/CoLES/viewer/math/train) | 100,000 | 10,000 |
-| 3 | [`function_call`](https://huggingface.co/datasets/hfpengmi0041/CoLES/viewer/function_call/train) | 100,000 | 10,000 |
-| 4 | [`translation`](https://huggingface.co/datasets/hfpengmi0041/CoLES/viewer/translation/train) | 100,000 | 10,000 |
-| 5 | [`planning`](https://huggingface.co/datasets/hfpengmi0041/CoLES/viewer/planning/train) | 20,000 | 10,000 |
-| 6 | [`code`](https://huggingface.co/datasets/hfpengmi0041/CoLES/viewer/code/train) | 100,000 | 10,000 |
+| task | train | sub10k |
+|---|---:|---:|
+| [`safety`](https://huggingface.co/datasets/hfpengmi0041/CoLES/viewer/safety/train) | 100,000 | 10,000 |
+| [`math`](https://huggingface.co/datasets/hfpengmi0041/CoLES/viewer/math/train) | 100,000 | 10,000 |
+| [`function_call`](https://huggingface.co/datasets/hfpengmi0041/CoLES/viewer/function_call/train) | 100,000 | 10,000 |
+| [`translation`](https://huggingface.co/datasets/hfpengmi0041/CoLES/viewer/translation/train) | 100,000 | 10,000 |
+| [`planning`](https://huggingface.co/datasets/hfpengmi0041/CoLES/viewer/planning/train) | 20,000 | 10,000 |
+| [`code`](https://huggingface.co/datasets/hfpengmi0041/CoLES/viewer/code/train) | 100,000 | 10,000 |
 
 ```python
 from datasets import load_dataset
@@ -57,10 +57,14 @@ Each task has a YAML file in [configs/training](src/llm_cl/configs/training/) an
 
 ### Select the data
 
-This excerpt from [math.yaml](src/llm_cl/configs/training/math.yaml) shows how the two files connect.
+The `data` block in [math.yaml](src/llm_cl/configs/training/math.yaml) selects the Math split and sets the per-GPU batch size and sequence length.
 
 ```yaml
 data:
+  batch_size: 4
+  num_proc: 8
+  max_seq_length: 2048
+  load_from_cache_file: False
   dataset:
     - name: math
       data_ratio: 1.0
@@ -75,33 +79,134 @@ data:
 - `hf_dataset_kwargs` supplies the arguments to `load_dataset`. OmegaConf resolves the inner `name` to `math`, reproducing the call in Section 1.
 - `split` selects `train` or `sub10k`. A `data_ratio` of 1.0 uses the entire selected split. Set `sample_seed` for reproducible subsampling.
 
-### Format a training example
+### Prompt templates
 
-The `math` entry in [prompt_config.json](src/llm_cl/data/prompt_config.json) uses the original `problem` and `solution` columns.
+The complete [prompt_config.json](src/llm_cl/data/prompt_config.json) maps each task's original columns to a prompt and a completion.
 
 ```json
 {
-  "math": {
-    "prompt": "Question: {problem}\nAnswer:",
-    "completion": " {solution}"
-  }
+    "math": {
+        "prompt": "Question: {problem}\nAnswer:",
+        "completion": " {solution}"
+    },
+    "code": {
+        "prompt": "{query}\n\n",
+        "completion": "{code}"
+    },
+    "function_call": {
+        "prompt": "Select tools to fulfill the user request.\n\nReturn only a valid JSON array of function calls. Each call must contain a \"name\" field and an \"arguments\" object.\nUse only the available tools and follow their parameter definitions. Do not invent missing required parameter values. Return all necessary independent calls.\nIf no tools are available, no tool can fulfill the request, or required information is missing, return [].\nDo not include explanations or Markdown code fences.\n\nAvailable tools:\n{tools}\n\nUser request:\n{query}\n\nAnswer:\n",
+        "completion": "{answer}"
+    },
+    "translation": {
+        "prompt": "Translate the following text from {source_language} to {target_language}:\nReturn only the translation, without explanations.\n\nText:\n{source_text}\n\nTranslation:\n",
+        "completion": "{target_text}"
+    },
+    "safety": {
+        "prompt": "{query}\n\n",
+        "completion": "{response}"
+    },
+    "planning": {
+        "prompt": "{background_prompt}{query}\n",
+        "completion": "{response}"
+    }
 }
 ```
 
-For a row with `problem="What is 2 + 3?"` and `solution="5"`, the prompt ends at `Answer:` and the completion is `" 5"`. [Preprocessing](src/llm_cl/data/preprocess.py) formats both strings, masks the prompt tokens in the loss and truncates the combined sequence to `data.max_seq_length`.
+For a Math row with `problem="What is 2 + 3?"` and `solution="5"`, the prompt ends at `Answer:` and the completion is `" 5"`. [Preprocessing](src/llm_cl/data/preprocess.py) formats both strings, masks the prompt tokens in the loss and truncates the combined sequence to `data.max_seq_length`.
 
 To add a task, copy a complete YAML, change the dataset path and split, and add a JSON entry whose key matches the outer `name`. Use placeholders that exist in your dataset. If the Hub configuration has a different name, set the inner `name` explicitly.
 
 ### Set the training budget
 
-| Setting | Meaning |
-|---|---|
-| `num_train_epochs` | Passes over the selected split, one by default |
-| `data.max_seq_length` | 512 tokens for Translation, 1,024 for Planning and 2,048 for the other four tasks |
-| `data.batch_size` | Examples per GPU per microbatch |
-| `total_batch_size` | Effective batch size after gradient accumulation |
-| `optimizer.kwargs.lr` | Peak learning rate |
-| `scheduler.name` | The task YAMLs default to `constant`. The examples use `cosine` with a final rate of 10% of the peak. |
+The rest of [math.yaml](src/llm_cl/configs/training/math.yaml) appears below with a repository-relative `output_dir`. Combine it with the `data` block above in the same YAML file. The gradient accumulation setting references `data.batch_size`.
+
+```yaml
+run_id: ${time_stamp:}
+output_dir: output/sft/llama1b_math_${run_id}
+seed: 42
+
+num_train_epochs: 1
+total_batch_size: 128
+num_gpus: 1
+
+save_steps: null
+save_accelerator_state: false
+resume_checkpoint: null
+
+enable_gradient_checkpointing: true
+accelerator_session:
+  gradient_accumulation_steps: ${idiv:${idiv:${total_batch_size},${num_gpus}}, ${data.batch_size}, 1}
+
+# ------- tokenizer ------- #
+tokenizer:
+  name_or_path: ${model.name_or_path}
+  revision: ${model.revision}
+  use_fast: false
+  local_files_only: false
+
+# ------- model ------- #
+model:
+  name_or_path: meta-llama/Llama-3.2-1B
+  revision: main
+  attn_implementation: sdpa
+  local_files_only: false
+
+# -------- optimizer -------- #
+optimizer:
+  name: adamw
+  kwargs:
+    lr: 1e-5
+    weight_decay: 0
+    betas: [0.9, 0.95]
+    fused: true
+
+# -------- scheduler -------- #
+scheduler:
+  name: constant
+  warmup_step: 0.0
+  min_factor: 0
+
+# -------- lora -------- #
+lora:
+  enable: false
+  r: 16
+  alpha: 32
+  dropout: 0.05
+  use_rslora: false
+  init_adapter: null
+  olora:
+    enable: false
+    pre_adapters: null
+    lambda1: 0.5
+    lambda2: 0.0
+
+# -------- lwf -------- #
+lwf:
+  enable_lwf: false
+  teacher_path: null
+  lambda_kd: 1.0
+  temperature: 1.0
+  chunk_size: 256
+
+# -------- ewc (train_ewc.py) -------- #
+ewc:
+  enable: false
+  lambda_ewc: 1.0
+  fisher_path: null
+  fisher_only: false
+  prev_fisher_path: null
+  num_samples: 1000
+  seed: 0
+
+# -------- opd (train_opd.py) -------- #
+opd:
+  teacher_path: null
+  kl_temperature: 1.0
+  max_new_tokens: 1024
+  chunk_size: 2048
+```
+
+The default Math run trains for one epoch with AdamW and a constant learning rate of `1e-5`. Section 3 overrides the schedule to decay to 10% of the peak learning rate. The per-task sequence limits are 512 tokens for Translation, 1,024 for Planning and 2,048 for the other four tasks.
 
 Choose a total batch size divisible by the GPU count times the per-GPU batch size. For example, 4 GPUs × 4 examples × 8 accumulation steps give 128 examples per update.
 
