@@ -5,8 +5,8 @@
                                     8/10/12 actions (size generalisation)
   custom_blocksworld_slotlimit      300 generated 4-6 block problems (100 each) with the extra rule
                                     "the table has only 3 slots"; the rule makes every plan longer
-The generated sets are the `moreblocks` and `slotlimit` configs of the HF dataset
-hfpengmi0041/cl-planning, built by workstation/build_task/planning/blocksworld_generate.py and
+The generated sets are the `moreblocks` and `slotlimit` splits of the planning config in
+hfpengmi0041/CoLES, built by workstation/build_task/planning/blocksworld_generate.py and
 blocks_task.py, loaded from the Hub. All three use PlanBench's one-shot prompt (domain
 description, one solved example, the problem); for the generated sets it is built from
 background_prompt (which holds the slot rule for slotlimit), an example's query + response, and
@@ -24,7 +24,7 @@ import re
 from datasets import DatasetDict
 from datasets import load_dataset as hf_load_dataset
 
-GENERATED_REPO = "hfpengmi0041/cl-planning"
+GENERATED_REPO = "hfpengmi0041/CoLES"
 
 
 # ---------------------------------------------------------------- dataset
@@ -37,14 +37,23 @@ def load_blocksworld(**_kwargs):
     return DatasetDict({"test": ds})
 
 
-def load_generated(config, expected):
-    """One config of the generated HF dataset (a single `train` split) as the test split, with
+def load_planning_split(split):
+    try:
+        return hf_load_dataset(GENERATED_REPO, "planning", split=split)
+    except ConnectionError:
+        from huggingface_hub import snapshot_download
+        path = snapshot_download(GENERATED_REPO, repo_type="dataset", local_files_only=True)
+        return hf_load_dataset(path, "planning", split=split)
+
+
+def load_generated(split, expected):
+    """Expose one CoLES planning evaluation split as the test split, with
     `prompt`, the PlanBench one-shot layout: domain description, a solved example, then the
     problem to solve. As in PlanBench the example comes from the same set: doc i gets doc i+1
     (the last doc gets the first), so the prompts are fixed and no doc is its own example."""
-    ds = hf_load_dataset(GENERATED_REPO, config, split="train")
+    ds = load_planning_split(split)
     if len(ds) != expected:
-        raise ValueError(f"Expected {expected} {config} instances, got {len(ds)}.")
+        raise ValueError(f"Expected {expected} {split} instances, got {len(ds)}.")
 
     def build(doc, i):
         example = ds[(i + 1) % len(ds)]

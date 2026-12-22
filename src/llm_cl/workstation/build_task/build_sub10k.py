@@ -1,4 +1,4 @@
-"""Build the `sub10k` subset of every published CL task dataset (hfpengmi0041/cl-*).
+"""Build the `sub10k` subset from each CoLES task. The push step targets the original task repos.
 
 Each subset is a row-level stratified random sample of the published train split (100k rows; planning 20k),
 so it is a strict subset of it and keeps
@@ -77,11 +77,24 @@ UPSTREAM_SUBTYPES = {
 }
 
 
-def load_parent(repo_id, config):
-    revision = HfApi().dataset_info(repo_id).sha
+COLES = "hfpengmi0041/CoLES"
+# Original metadata records the upstream revisions used to assign raw_index.
+SOURCE_REVISIONS = {
+    "safety": "4b410f7c7ea9078ad1a7a187f45c8560af2287b3",
+    "math": "4649b0aa0896e03d706efbf381a2e460874c3d76",
+    "function_call": "4b7ea290accca368ef820462ffcf8ab369e6d3b5",
+    "translation": "0cfe83fe0f92140d81f04c407ee976573942c684",
+    "planning": "ce64faefb9b4a6b984ad84c204c8e98006c61fee",
+    "code": "741e1815ee76d7544a96e7a0f1c195d05c6fc718",
+}
+
+
+def load_parent(task):
+    revision = HfApi().dataset_info(COLES).sha
+    repo_id, config, _ = TASKS[task]
     meta_file = f"{config}/metadata.json" if config else "metadata.json"
-    metadata = json.load(open(hf_hub_download(repo_id, meta_file, repo_type="dataset", revision=revision)))
-    ds = load_dataset(repo_id, config, split="train", revision=revision)
+    metadata = json.load(open(hf_hub_download(repo_id, meta_file, repo_type="dataset", revision=SOURCE_REVISIONS[task])))
+    ds = load_dataset(COLES, task, split="train", revision=revision)
     return ds, revision, metadata
 
 
@@ -142,8 +155,8 @@ def add_direction_column(ds):
 
 
 def build(task, out_dir, num_samples, seed):
-    repo_id, config, keys = TASKS[task]
-    ds, revision, parent_metadata = load_parent(repo_id, config)
+    repo_id, _, keys = TASKS[task]
+    ds, revision, parent_metadata = load_parent(task)
     keyed, upstream_info = ds, {}
     if "subtype" in keys:
         keyed, upstream_info = add_subtype_column(task, ds, parent_metadata)
@@ -154,7 +167,7 @@ def build(task, out_dir, num_samples, seed):
     # publish only the parent's columns: the helper columns were for stratifying
     sub = sub_keyed.remove_columns([c for c in sub_keyed.column_names if c not in ds.column_names])
 
-    title = f"===== {task}: {repo_id} ({config or 'default'}@{revision[:10]}) {len(ds):,} -> {len(sub):,}, keys={keys}"
+    title = f"===== {task}: {COLES} ({task}@{revision[:10]}) {len(ds):,} -> {len(sub):,}, keys={keys}"
     text = format_strata_report(report, title)
     print(text)
 
@@ -171,8 +184,8 @@ def build(task, out_dir, num_samples, seed):
                     "min 1 row per non-empty stratum; strata = stratum_keys below",
         "stratum_keys": keys,
         "parent": {
-            "repo_id": repo_id,
-            "config_name": config or "default",
+            "repo_id": COLES,
+            "config_name": task,
             "split": "train",
             "revision": revision,
             "num_samples": len(ds),

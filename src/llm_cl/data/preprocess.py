@@ -142,13 +142,34 @@ def tokenize_one_dataset(
         lm_dataset.set_format(type="torch", columns=["input_ids", "labels", "attention_mask"])
     return lm_dataset
 
+def load_training_data(**kwargs):
+    try:
+        return load_dataset(**kwargs)
+    except ConnectionError as error:
+        # Slurm jobs may have an empty Datasets cache but a shared Hub cache.
+        from huggingface_hub import snapshot_download
+        from huggingface_hub.errors import HFValidationError, LocalEntryNotFoundError
+
+        path = kwargs["path"]
+        if not isinstance(path, str) or os.path.exists(path):
+            raise
+        try:
+            snapshot = snapshot_download(
+                path, repo_type="dataset", revision=kwargs.get("revision"),
+                local_files_only=True,
+            )
+        except (HFValidationError, LocalEntryNotFoundError):
+            raise error from None
+        return load_dataset(**{**kwargs, "path": snapshot})
+
+
 def preprocess_dataset(
     cfg, tokenizer, accelerator, prompt_config
 ):
     lm_datasets = []
     for dataset_cfg in cfg.data.dataset:
         logger.info(f"Process dataset: {dataset_cfg.name}...")
-        raw_dataset = load_dataset(
+        raw_dataset = load_training_data(
             **OmegaConf.to_container(
                 dataset_cfg.hf_dataset_kwargs, resolve=True
             )

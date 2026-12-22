@@ -35,11 +35,12 @@ data:
   max_seq_length: 512
   load_from_cache_file: False
   dataset:
-    - name: hfpengmi0041/cl-translation
+    - name: translation
       data_ratio: 1.0
       sample_seed: null
       hf_dataset_kwargs:
-        path: ${data.dataset[0].name}
+        path: hfpengmi0041/CoLES
+        name: ${data.dataset[0].name}
         split: train
 
 # -------- optimizer -------- #

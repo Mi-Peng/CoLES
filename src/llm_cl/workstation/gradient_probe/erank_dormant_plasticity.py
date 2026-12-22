@@ -298,7 +298,7 @@ def main():
 
     out_dir = Path(args.out_dir)
     for task in args.tasks:
-        template = prompt_cfg[f"hfpengmi0041/cl-{task}"]
+        template = prompt_cfg[task]
         run_task(model, tokenizer, task, template, args.batch_size, out_dir, args.overwrite)
 
 

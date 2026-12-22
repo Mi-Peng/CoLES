@@ -35,12 +35,12 @@ data:
   max_seq_length: 1024
   load_from_cache_file: False
   dataset:
-    - name: hfpengmi0041/cl-planning
+    - name: planning
       data_ratio: 1.0
       sample_seed: null
       hf_dataset_kwargs:
-        path: ${data.dataset[0].name}
-        name: train   # the repo also holds the moreblocks / slotlimit eval sets
+        path: hfpengmi0041/CoLES
+        name: ${data.dataset[0].name}
         split: train
 
 # -------- optimizer -------- #

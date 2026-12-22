@@ -35,50 +35,40 @@ if [[ ! -f output/lr_comparison_table.py ]]; then
 fi
 ```
 
-## 1. Training data
+## 1. CoLES data
 
-The full sequence contains **520,000 training examples**. The smaller `sub10k` configuration contains 10,000 examples per task. Both use the `train` split. Planning has a separate configuration named `train` because its repository also contains evaluation sets.
+[CoLES](https://huggingface.co/datasets/hfpengmi0041/CoLES) uses one Hugging Face configuration per task. Each keeps its original columns. The `train` splits contain **520,000 examples** in total. For smaller runs, use `sub10k` instead. Its 10,000 examples per task are drawn from `train`, so do not combine the two splits.
 
-| Stage | Training task | Hugging Face dataset | Full config | Examples | Max training length¹ |
-|---|---|---|---|---:|---:|
-| 1 | `safety` | [cl-safety](https://huggingface.co/datasets/hfpengmi0041/cl-safety) | `default` | 100,000 | 2,048 |
-| 2 | `math` | [cl-math](https://huggingface.co/datasets/hfpengmi0041/cl-math) | `default` | 100,000 | 2,048 |
-| 3 | `function_call` | [cl-function_call](https://huggingface.co/datasets/hfpengmi0041/cl-function_call) | `default` | 100,000 | 2,048 |
-| 4 | `translation` | [cl-translation](https://huggingface.co/datasets/hfpengmi0041/cl-translation) | `default` | 100,000 | 512 |
-| 5 | `planning` | [cl-planning](https://huggingface.co/datasets/hfpengmi0041/cl-planning) | `train` | 20,000 | 1,024 |
-| 6 | `code` | [cl-code](https://huggingface.co/datasets/hfpengmi0041/cl-code) | `default` | 100,000 | 2,048 |
+| Stage | Task configuration | Train | Subset | Max training length¹ |
+|---|---|---:|---:|---:|
+| 1 | [`safety`](https://huggingface.co/datasets/hfpengmi0041/CoLES/viewer/safety/train) | 100,000 | 10,000 | 2,048 |
+| 2 | [`math`](https://huggingface.co/datasets/hfpengmi0041/CoLES/viewer/math/train) | 100,000 | 10,000 | 2,048 |
+| 3 | [`function_call`](https://huggingface.co/datasets/hfpengmi0041/CoLES/viewer/function_call/train) | 100,000 | 10,000 | 2,048 |
+| 4 | [`translation`](https://huggingface.co/datasets/hfpengmi0041/CoLES/viewer/translation/train) | 100,000 | 10,000 | 512 |
+| 5 | [`planning`](https://huggingface.co/datasets/hfpengmi0041/CoLES/viewer/planning/train) | 20,000 | 10,000 | 1,024 |
+| 6 | [`code`](https://huggingface.co/datasets/hfpengmi0041/CoLES/viewer/code/train) | 100,000 | 10,000 | 2,048 |
 
-¹ Maximum tokenized length **including the prompt and completion**. The training loss masks prompt tokens.
+¹ Maximum tokenized length including prompt and completion. Training masks prompt tokens in the loss.
 
-On a network-enabled machine, authenticate with `hf auth login` if the repositories require access. Use a Hugging Face cache that the compute nodes can read. Training calls `datasets.load_dataset` automatically. To prefetch the files and verify their sizes, run the following for `SIZE=full` or `SIZE=sub10k`. The file download uses `huggingface_hub` and `pyarrow`. On Setonix with an existing Hub cache, prefix the command with `HF_HUB_OFFLINE=1`.
+```python
+from datasets import load_dataset
 
-```bash
-SIZE=full "$PY" - <<'PY'
-import os
-from pathlib import Path
-import pyarrow.parquet as pq
-from huggingface_hub import snapshot_download
-
-size = os.environ["SIZE"]
-assert size in {"full", "sub10k"}
-for task in ("safety", "math", "function_call", "translation", "planning", "code"):
-    folder = "train" if task == "planning" else "data"
-    expected = 20_000 if task == "planning" else 100_000
-    if size == "sub10k":
-        folder, expected = "sub10k", 10_000
-    repo = f"hfpengmi0041/cl-{task}"
-    snapshot = Path(snapshot_download(repo, repo_type="dataset",
-                                      allow_patterns=["README.md", f"{folder}/*.parquet"]))
-    files = sorted((snapshot / folder).glob("*.parquet"))
-    rows = sum(pq.ParquetFile(f).metadata.num_rows for f in files)
-    assert rows == expected, (task, rows, expected)
-    print(task, rows, snapshot)
-PY
+repo = "hfpengmi0041/CoLES"
+math = load_dataset(repo, "math", split="train")
+small = load_dataset(repo, "math", split="sub10k")
+moreblocks = load_dataset(repo, "planning", split="moreblocks")
+slotlimit = load_dataset(repo, "planning", split="slotlimit")
 ```
 
-For example, `datasets.load_dataset("hfpengmi0041/cl-math", name="sub10k", split="train")` loads the smaller Math set. The Hub file cache and the processed Datasets cache are separate. If a compute job has an empty `HF_DATASETS_CACHE` and no network access, use the printed snapshot path as `data.dataset.0.hf_dataset_kwargs.path` in the corresponding task config. Keep the outer dataset name unchanged for prompt lookup. For a fully local dataset repository, download the complete snapshot by omitting `allow_patterns`.
+For offline jobs, run this once on a networked node using the same Hugging Face Hub cache as the workers.
 
-To prefetch the base model separately, run `hf download "$MODEL"`. Evaluation datasets and judge models have their own caches. Downloading the six training splits does not populate those caches.
+```bash
+hf download hfpengmi0041/CoLES --repo-type dataset
+```
+
+The snapshot contains `README.md` and `data/<task>/<split>/*.parquet`. Training and the two CoLES Planning evaluators can read this snapshot even with an empty `HF_DATASETS_CACHE`. External benchmarks and judge models require separate downloads. The dataset construction scripts retain the original sources for provenance and publishing.
+
+To prefetch the base model separately, run `hf download "$MODEL"`.
 
 ## 2. Single-task SFT
 
@@ -95,11 +85,12 @@ data:
   max_seq_length: 2048
   load_from_cache_file: false
   dataset:
-    - name: hfpengmi0041/cl-math
+    - name: math
       data_ratio: 1.0
       sample_seed: null
       hf_dataset_kwargs:
-        path: hfpengmi0041/cl-math
+        path: hfpengmi0041/CoLES
+        name: math
         split: train
 scheduler:
   name: cosine
@@ -108,7 +99,7 @@ scheduler:
 ```
 
 - `data.dataset[0].name` selects an entry in [prompt_config.json](src/llm_cl/data/prompt_config.json). Math formats `problem` as the prompt and `solution` as the completion. Add a matching template when using a new dataset.
-- `hf_dataset_kwargs` supplies the arguments to `datasets.load_dataset`. Add `name: sub10k` **inside this mapping** to select the smaller configuration. For full Planning use `name: train` here.
+- `hf_dataset_kwargs` maps directly to `datasets.load_dataset`. Keep `name` equal to the task and change only `split` to `sub10k` for a smaller run.
 - Set `data.batch_size` per GPU. With four GPUs and four examples per GPU, eight accumulation steps give an effective batch of 128. Choose values that divide evenly.
 - [The config loader](src/llm_cl/configs/training/configs.py) applies OmegaConf dot-list overrides after reading the YAML. The checked-in task files default to a constant learning rate. The examples below set cosine decay to 10% of the peak explicitly.
 
@@ -130,7 +121,7 @@ mkdir -p "$ROOT/output/my_configs"
 cp -n src/llm_cl/configs/training/math.yaml "$ROOT/output/my_configs/math.yaml"
 # Edit output/my_configs/math.yaml before submitting.
 OUTPUT_ROOT="$ROOT/output/my_sft" sbatch scripts/sbatch_train.sh "$MODEL" math \
-  --config-path "$ROOT/output/my_configs" data.dataset.0.hf_dataset_kwargs.name=sub10k
+  --config-path "$ROOT/output/my_configs" data.dataset.0.hf_dataset_kwargs.split=sub10k
 ```
 
 For LoRA, use `scripts/sbatch_train_lora.sh` with `optimizer.kwargs.lr=1e-4 lora.r=16 lora.alpha=32 lora.dropout=0.05`. For joint training, use `joint` as the task. [joint.yaml](src/llm_cl/configs/training/joint.yaml) mixes all six datasets in one training run.
@@ -198,6 +189,8 @@ Each task has a [run YAML](src/llm_cl/eval/lm_eval_config/) and [custom task def
 | `translation` | `sbatch_eval_translation.sh` | [eval_translation.yaml](src/llm_cl/eval/lm_eval_config/eval_translation.yaml) | 32 | 256 |
 | `planning` | `sbatch_eval_plan.sh` | [eval_plan.yaml](src/llm_cl/eval/lm_eval_config/eval_plan.yaml) | 16 | 512 |
 | `code` | `sbatch_eval_bigcode.sh` | [eval_code_bigcode.yaml](src/llm_cl/eval/lm_eval_config/eval_code_bigcode.yaml) | 16 | 2,048 |
+
+The `blocksworld_all` group evaluates PlanBench from `tasksource/planbench` plus two evaluation-only splits from CoLES `planning`, [More Blocks](https://huggingface.co/datasets/hfpengmi0041/CoLES/viewer/planning/moreblocks) and [Slot Limit](https://huggingface.co/datasets/hfpengmi0041/CoLES/viewer/planning/slotlimit) (300 examples each). The aggregate Planning score averages PlanBench and More Blocks. Slot Limit is reported separately.
 
 All six tasks use greedy decoding. **Max new tokens excludes the prompt.** GSM8K uses five demonstrations and MATH uses zero. Planning sets `num_fewshot: 0` because the prompt already contains a solved example.
 

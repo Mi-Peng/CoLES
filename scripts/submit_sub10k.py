@@ -1,4 +1,4 @@
-"""Submit sub10k experiments (data = config `sub10k` of every hfpengmi0041/cl-* repo) for one or more models.
+"""Submit sub10k experiments (data = the sub10k split of each CoLES task) for one or more models.
 
 Parts (--parts, default all three):
   sft  single-task full SFT, one job per task (gpu)                     + its own-task eval
@@ -32,7 +32,7 @@ DELAYED = {"llama1b", "qwen1.7b"}
 TASKS = ["safety", "math", "function_call", "translation", "planning", "code"]
 EXCLUDE = "nid002922,nid002140"
 DATA_OVERRIDES = [
-    "data.dataset.0.hf_dataset_kwargs.name=sub10k",
+    "data.dataset.0.hf_dataset_kwargs.split=sub10k",
     "scheduler.name=cosine",
     "scheduler.min_factor=0.1",
 ]
@@ -158,7 +158,7 @@ def submit_model(s, prefix, parts, ts, order=None, tag=None, sft_weight=0.0, opt
             stage_dir = opd_dir / f"{i + 1:02d}_{task}"   # train_opd.py creates it
             teacher = sft_dir[task] / "checkpoint_final/model4inference"
             deps = ([sft_job[task]] if task in sft_job else []) + ([prev_job] if prev_job else [])
-            extra = ["data.dataset.0.hf_dataset_kwargs.name=sub10k"]
+            extra = ["data.dataset.0.hf_dataset_kwargs.split=sub10k"]
             if sft_weight > 0:
                 extra.append(f"opd.sft_weight={sft_weight:g}")
             job = s.sbatch("opd", prefix, f"sub10k_opd{w_tag}{run_tag}_{prefix}_s{i + 1}_{task[:4]}",

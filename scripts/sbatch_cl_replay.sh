@@ -141,15 +141,13 @@ srun --nodes=1 --ntasks=1 \
             # data.dataset of the task yaml (OmegaConf cannot append to a list from the command line).
             DATA_ARGS=()
             if [[ "$replay_on" == 1 && "$i" -gt 0 ]]; then
-                # hf_dataset_kwargs per task: cl-planning also holds eval sets, so its training data
-                # is the "train" config (as in planning.yaml); the other repos have a single config.
-                hf_kwargs() { if [[ "$1" == planning ]]; then echo "{path: hfpengmi0041/cl-$1, name: train, split: train}"; else echo "{path: hfpengmi0041/cl-$1, split: train}"; fi; }
+                hf_kwargs() { echo "{path: hfpengmi0041/CoLES, name: $1, split: train}"; }
                 entries=()
                 for j in $(seq 0 "$((i - 1))"); do
                     t="${TASKS[$j]}"
-                    entries+=("{name: hfpengmi0041/cl-${t}, data_ratio: ${REPLAY_RATIO}, sample_seed: ${REPLAY_SEED}, hf_dataset_kwargs: $(hf_kwargs "$t")}")
+                    entries+=("{name: ${t}, data_ratio: ${REPLAY_RATIO}, sample_seed: ${REPLAY_SEED}, hf_dataset_kwargs: $(hf_kwargs "$t")}")
                 done
-                entries+=("{name: hfpengmi0041/cl-${TASK}, data_ratio: 1.0, sample_seed: null, hf_dataset_kwargs: $(hf_kwargs "$TASK")}")
+                entries+=("{name: ${TASK}, data_ratio: 1.0, sample_seed: null, hf_dataset_kwargs: $(hf_kwargs "$TASK")}")
                 DATA_ARGS=("data.dataset=[$(IFS=,; echo "${entries[*]}")]")
             fi
 

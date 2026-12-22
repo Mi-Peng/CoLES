@@ -186,6 +186,7 @@ def _planbench_problem(query):
 
 def load_planning():
     from datasets import load_dataset
+    from llm_cl.eval.custom_eval_dataset.planning.blocksworld_utils import load_planning_split
     from llm_cl.workstation.build_task.planning import utils as pu
     rows = []
     planbench = load_dataset("tasksource/planbench", "task_1_plan_generation", split="train")
@@ -195,7 +196,7 @@ def load_planning():
                      "background_prompt": pu.background_prompt(),
                      "query": _planbench_problem(doc["query"]),
                      "response": pu.response_text(plan)})
-    for i, doc in enumerate(load_dataset("hfpengmi0041/cl-planning", "moreblocks", split="train")):
+    for i, doc in enumerate(load_planning_split("moreblocks")):
         rows.append({"sample_id": f"moreblocks|{i}", "benchmark": "moreblocks",
                      "background_prompt": doc["background_prompt"], "query": doc["query"],
                      "response": doc["response"]})
@@ -253,7 +254,7 @@ def main():
     ap.add_argument("--seed", type=int, default=0, help="seed of that random subset")
     args = ap.parse_args()
 
-    template = load_prompt_config()[f"hfpengmi0041/cl-{args.task}"]
+    template = load_prompt_config()[args.task]
     tokenizer = AutoTokenizer.from_pretrained(args.model, use_fast=False)
     model = AutoModelForCausalLM.from_pretrained(
         args.model, dtype=torch.float32, attn_implementation="sdpa").to("cuda")
