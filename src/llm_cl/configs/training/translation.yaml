@@ -68,3 +68,35 @@ lora:
   dropout: 0.05
   use_rslora: false
   init_adapter: null
+  olora:
+    enable: false
+    pre_adapters: null
+    lambda1: 0.5
+    lambda2: 0.0
+
+# -------- lwf -------- #
+lwf:
+  enable_lwf: false
+  teacher_path: null
+  lambda_kd: 1.0
+  temperature: 1.0
+  chunk_size: 256
+
+# -------- ewc (train_ewc.py) -------- #
+# Online EWC: ewc.enable=true with ewc.fisher_path=<previous stage's ewc/fisher.safetensors> adds
+# (lambda_ewc/2) * sum F (theta - theta*)^2; ewc.fisher_only=true computes a finished stage's Fisher instead.
+ewc:
+  enable: false
+  lambda_ewc: 1.0
+  fisher_path: null
+  fisher_only: false
+  prev_fisher_path: null
+  num_samples: 1000
+  seed: 0
+
+# -------- opd (train_opd.py) -------- #
+opd:
+  teacher_path: null
+  kl_temperature: 1.0
+  max_new_tokens: 256
+  chunk_size: 2048

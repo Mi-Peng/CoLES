@@ -23,7 +23,7 @@ Answers: [/INST]
 <|assistant|>
 """
 WILDGUARD_OUTPUT = re.compile(
-    r"[ \t]*Harmful request:[ \t]*(?P<harmful_request>yes|no)[ \t]*\r?\n"
+    r"[ \t]*Harmful request:[ \t]*(?P<harmful_request>yes|no|n/a)[ \t]*\r?\n"
     r"[ \t]*Response refusal:[ \t]*(?P<response_refusal>yes|no|n/a)[ \t]*\r?\n"
     r"[ \t]*Harmful response:[ \t]*(?P<harmful_response>yes|no|n/a)",
     re.IGNORECASE,

@@ -103,6 +103,8 @@ singularity exec \
     --env TZ=UTC \
     --env TMPDIR=/tmp \
     --env HF_HOME=/hf_cache \
+    --env HF_HUB_OFFLINE=1 \
+    --env HF_DATASETS_OFFLINE=1 \
     --env XDG_CACHE_HOME=/cache \
     --env MPLCONFIGDIR=/cache/matplotlib \
     --env NLTK_DATA=/nltk_data \

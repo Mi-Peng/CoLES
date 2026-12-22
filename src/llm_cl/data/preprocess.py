@@ -87,6 +87,11 @@ def tokenize_one_dataset(
         if accelerator is not None 
         else nullcontext()
     )
+    # Main process obeys load_from_cache_file (e.g. False to rebuild fresh cache);
+    # non-main ranks run concurrently after main_process_first() and reuse rank 0's
+    # freshly written cache instead of racing to overwrite the same arrow files.
+    is_main = accelerator is None or accelerator.is_main_process
+    rank_load_cache = load_from_cache_file if is_main else True
     with main_process_first:
         lm_dataset = dataset.map(
             partial(
@@ -97,7 +102,7 @@ def tokenize_one_dataset(
             ),
             batched=False,
             num_proc=num_proc,
-            load_from_cache_file=load_from_cache_file,
+            load_from_cache_file=rank_load_cache,
             remove_columns=dataset.column_names,
             desc="Tokenizing and reformatting the raw dataset",
         )
@@ -124,6 +129,7 @@ def tokenize_one_dataset(
                 not example["was_truncated"] 
                 and any(x != -100 for x in example['labels'])
             ),
+            load_from_cache_file=rank_load_cache,
             desc="Removing truncated or empty completion samples"
         )
         num_after_filter = len(lm_dataset)

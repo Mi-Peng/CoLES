@@ -15,7 +15,7 @@ Usage:
     python plot_question_distribution_MetaMathQA.py --dataset dart-math-hard
     python plot_question_distribution_MetaMathQA.py --dataset combined     # both curves, one figure
 
-Output (next to this file):
+Output (under output/figures):
     source_question_concentration.pdf                  (MetaMathQA)
     source_question_concentration_dart-math-hard.pdf   (dart-math-hard)
     source_question_concentration_combined.pdf         (combined)
@@ -35,6 +35,8 @@ from datasets import load_dataset
 from matplotlib.ticker import PercentFormatter
 
 HERE = Path(__file__).resolve().parent
+FIGURES = Path(__file__).resolve().parents[4] / "output" / "figures"
+FIGURES.mkdir(parents=True, exist_ok=True)
 
 # name -> how to load it and which field identifies the source question.
 # Revisions are the ones hfpengmi0041/cl-math was built from.
@@ -184,7 +186,7 @@ COMBINED = {
 }
 
 
-def plot_combined(save_path=HERE / "source_question_concentration_combined.pdf"):
+def plot_combined(save_path=FIGURES / "source_question_concentration_combined.pdf"):
     """Both datasets' cumulative-share curves on one axis, each with its max-gap point marked."""
     with plt.rc_context({
         "font.family": "DejaVu Sans",
@@ -252,7 +254,7 @@ def main():
         return
     counts = source_question_counts(args.dataset)
     spec = DATASETS[args.dataset]
-    plot_cumulative_contribution(counts, HERE / spec["save_name"],
+    plot_cumulative_contribution(counts, FIGURES / spec["save_name"],
                                  legend_loc=spec["legend_loc"], note_xy=spec["note_xy"])
 
 

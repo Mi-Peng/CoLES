@@ -97,7 +97,16 @@ srun --nodes=1 --ntasks=1 \
         fi
         echo "Run directory: $RUN_DIR"
 
-        TASKS=(safety math function_call translation planning code)
+        # Training order; override with sbatch --export=ALL,TASK_ORDER="safety code function_call ..." (space-separated).
+        # Stage dirs are named <index>_<task>, so a different order gives e.g. 02_code instead of 02_math.
+        read -r -a TASKS <<< "${TASK_ORDER:-safety math function_call translation planning code}"
+        for t in "${TASKS[@]}"; do
+            case "$t" in
+                safety|math|function_call|translation|planning|code) ;;
+                *) echo "Unknown task in TASK_ORDER: $t" >&2; exit 1 ;;
+            esac
+        done
+        echo "Task order: ${TASKS[*]}"
 
         CURRENT_MODEL="$BASE_MODEL"
         for i in "${!TASKS[@]}"; do

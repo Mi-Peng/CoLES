@@ -25,6 +25,8 @@ from matplotlib.ticker import FuncFormatter, MaxNLocator
 
 
 HERE = Path(__file__).resolve().parent
+FIGURES = Path(__file__).resolve().parents[4] / "output" / "figures"
+FIGURES.mkdir(parents=True, exist_ok=True)
 SRC = HERE.parent / "build_task" / "multilingual"
 
 CFG = {
@@ -258,7 +260,7 @@ def main(palette="slate_sage"):
     )
 
     fig.savefig(
-        HERE / "translation_score_dist.pdf",
+        FIGURES / "translation_score_dist.pdf",
         dpi=300, bbox_inches="tight", pad_inches=0.05,
     )
     plt.close(fig)

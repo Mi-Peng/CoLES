@@ -18,7 +18,7 @@ being typed in; a model whose SFT or LoRA results are missing is left out.
 Usage:
     python plot_sft_dumbbell.py
 
-Output (next to this file):
+Output (under output/figures):
     sft_vs_lora_dumbbell.pdf
 """
 
@@ -35,6 +35,8 @@ import matplotlib.pyplot as plt
 import numpy as np
 
 HERE = Path(__file__).resolve().parent
+FIGURES = Path(__file__).resolve().parents[4] / "output" / "figures"
+FIGURES.mkdir(parents=True, exist_ok=True)
 OUT = Path("/scratch/pawsey1015/pmi/llm_cl/output")
 
 _spec = importlib.util.spec_from_file_location("lr_table", OUT / "lr_comparison_table.py")
@@ -45,18 +47,18 @@ READERS = {t[0]: t[2] for t in lr_table.make_tasks(True)}
 
 # model prefix, panel title, full SFT folder, LoRA folder (the settings used in the main table)
 MODELS = [
-    ("llama1b", "Llama-3.2-1B", "sft_lr1e-5_cosine", "sft_lora_lr1e-4_cosine"),
-    ("llama3b", "Llama-3.2-3B", "sft_lr1e-5_cosine", "sft_lora_lr1e-4_cosine"),
-    ("qwen1.7b", "Qwen3-1.7B-Base", "sft_lr1e-5_cosine", "sft_lora_lr1e-4_cosine"),
-    ("qwen4b", "Qwen3-4B-Base", "sft_lr1e-5_cosine", "sft_lora_lr1e-4_cosine"),
+    ("llama1b", "Llama1B", "sft_lr1e-5_cosine", "sft_lora_lr1e-4_cosine"),
+    ("llama3b", "Llama3B", "sft_lr1e-5_cosine", "sft_lora_lr1e-4_cosine"),
+    ("qwen1.7b", "Qwen1.7B", "sft_lr1e-5_cosine", "sft_lora_lr1e-4_cosine"),
+    ("qwen4b", "Qwen4B", "sft_lr1e-5_cosine", "sft_lora_lr1e-4_cosine"),
 ]
 TASKS = [
-    ("math", "Math Reasoning"),
-    ("translation", "Translation"),
-    ("function_call", "Function Calling"),
-    ("code", "Code Generation"),
     ("safety", "Safety Guard"),
+    ("math", "Math Reasoning"),
+    ("function_call", "Function Calling"),
+    ("translation", "Translation"),
     ("planning", "Plan Generation"),
+    ("code", "Code Generation"),
 ]
 
 COLOR_BASE = "#64748b"
@@ -121,20 +123,20 @@ def load_model(prefix, sft_folder, lora_folder):
 def label_gains(ax, y, b, s, l):
     """Annotate the gain over Base next to each fine-tuned dot without overlaps."""
     str_s, str_l = f"{s - b:+.1f}", f"{l - b:+.1f}"
-    style = dict(fontsize=7.3, fontweight="bold", zorder=5)
-    if abs(s - l) < 9.0:
+    style = dict(fontsize=10.2, fontweight="bold", zorder=5)
+    if abs(s - l) < 11.0:
         # Close together: one label above, one below.
         ax.text(s, y + 0.22, str_s, va="bottom", ha="center", color=COLOR_SFT, **style)
-        ax.text(l, y - 0.24, str_l, va="top", ha="center", color=COLOR_LORA, **style)
+        ax.text(l, y - 0.23, str_l, va="top", ha="center", color=COLOR_LORA, **style)
         return
     (hi, str_hi, c_hi), (lo, str_lo, c_lo) = sorted(
         [(s, str_s, COLOR_SFT), (l, str_l, COLOR_LORA)], key=lambda p: -p[0])
-    ax.text(min(hi + 2.5, 113), y, str_hi, va="center", ha="left", color=c_hi, **style)
-    # A label left of the lower dot needs ~20 points of room so it does not cover the Base dot.
-    if lo - b > 20.0 or b > hi:
-        ax.text(lo - 2.5, y, str_lo, va="center", ha="right", color=c_lo, **style)
+    ax.text(min(hi + 3.8, 117), y, str_hi, va="center", ha="left", color=c_hi, **style)
+    # A label left of the lower dot needs ~24 points of room so it does not cover the Base dot.
+    if lo - b > 24.0 or b > hi:
+        ax.text(lo - 3.8, y, str_lo, va="center", ha="right", color=c_lo, **style)
     else:
-        ax.text(lo, y - 0.24, str_lo, va="top", ha="center", color=c_lo, **style)
+        ax.text(lo, y - 0.23, str_lo, va="top", ha="center", color=c_lo, **style)
 
 
 def main():
@@ -142,7 +144,7 @@ def main():
         "font.family": "sans-serif",
         "font.sans-serif": ["DejaVu Sans", "Arial", "Helvetica"],
         "axes.edgecolor": "#cbd5e1",
-        "axes.linewidth": 0.9,
+        "axes.linewidth": 1.0,
         "pdf.fonttype": 42,
         "ps.fonttype": 42,
     })
@@ -150,9 +152,9 @@ def main():
     data = [(name, load_model(p, s, l)) for p, name, s, l in MODELS]
     data = [(name, d) for name, d in data if d is not None]
     n = len(data)
-    fig, axes = plt.subplots(1, n, figsize=(3.75 * n, 3.8), sharey=True, squeeze=False)
+    fig, axes = plt.subplots(1, n, figsize=(3.75 * n, 5.05), sharey=True, squeeze=False)
     axes = axes[0]
-    plt.subplots_adjust(wspace=0.10, top=0.81, bottom=0.15, left=0.125, right=0.985)
+    plt.subplots_adjust(wspace=0.11, top=0.81, bottom=0.15, left=0.155, right=0.988)
     y_pos = np.arange(len(TASKS))[::-1]
 
     for ax, (model_name, scores) in zip(axes, data):
@@ -162,66 +164,54 @@ def main():
 
         for idx, y in enumerate(y_pos):          # zebra stripes
             if idx % 2 == 0:
-                ax.axhspan(y - 0.45, y + 0.45, color="#f8fafc", zorder=0)
+                ax.axhspan(y - 0.46, y + 0.46, color="#f8fafc", zorder=0)
 
         for y, b, s, l in zip(y_pos, base_vals, sft_vals, lora_vals):
-            # Dotted line from Base to the nearer end of the SFT-LoRA bar (either side of Base).
-            near = min(s, l) if min(s, l) > b else (max(s, l) if max(s, l) < b else None)
-            if near is not None:
-                ax.plot([b, near], [y, y], color="#cbd5e1", linestyle=":", linewidth=1.3, zorder=1)
-            ax.plot([s, l], [y, y], color="#94a3b8", linewidth=2.4, alpha=0.75, zorder=2)
             label_gains(ax, y, b, s, l)
 
-        ax.scatter(base_vals, y_pos, s=46, facecolors="#ffffff", edgecolors=COLOR_BASE,
-                   linewidths=1.8, zorder=3)
-        ax.scatter(sft_vals, y_pos, s=62, color=COLOR_SFT, edgecolors="#ffffff",
-                   linewidths=0.8, zorder=4)
-        ax.scatter(lora_vals, y_pos, s=62, color=COLOR_LORA, edgecolors="#ffffff",
-                   linewidths=0.8, zorder=4)
+        ax.scatter(base_vals, y_pos, s=95, facecolors="#ffffff", edgecolors=COLOR_BASE,
+                   linewidths=2.3, zorder=3)
+        ax.scatter(sft_vals, y_pos, s=130, marker="o", color=COLOR_SFT, alpha=0.80,
+                   edgecolors="#ffffff", linewidths=1.0, zorder=4)
+        ax.scatter(lora_vals, y_pos, s=115, marker="D", color=COLOR_LORA, alpha=0.80,
+                   edgecolors="#ffffff", linewidths=1.0, zorder=5)
 
-        ax.set_title(model_name, fontsize=11, fontweight="bold", color="#0f172a", pad=10)
-        ax.set_xlim(-6, 118)
+        ax.set_title(model_name, fontsize=14.5, fontweight="bold", color="#0f172a", pad=12)
+        ax.set_xlim(-6, 108)
         ax.set_xticks([0, 25, 50, 75, 100])
-        ax.tick_params(axis="x", labelsize=9, colors="#334155")
-        ax.xaxis.grid(True, linestyle="--", linewidth=0.6, color="#e2e8f0", zorder=0)
+        ax.tick_params(axis="x", labelsize=12, colors="#334155")
+        ax.xaxis.grid(True, linestyle="--", linewidth=0.7, color="#e2e8f0", zorder=0)
         ax.set_axisbelow(True)
         ax.spines["top"].set_visible(False)
         ax.spines["right"].set_visible(False)
         ax.tick_params(axis="y", length=0)
-        ax.set_ylim(-0.75, len(TASKS) - 0.4)     # room for labels below the bottom row
+        ax.set_ylim(-0.85, len(TASKS) - 0.30)     # room for labels below the bottom row
 
     axes[0].set_yticks(y_pos)
-    axes[0].set_yticklabels([label for _, label in TASKS], fontsize=10, fontweight="bold",
+    axes[0].set_yticklabels([label for _, label in TASKS], fontsize=13.5, fontweight="bold",
                             color="#0f172a")
     axes[0].tick_params(axis="y", length=0)
 
     center = (axes[0].get_position().x0 + axes[-1].get_position().x1) / 2
     fig.text(center, 0.025,
              "Task Score (% / BLEU)  —  Annotated values indicate gain over Base (+Δ)",
-             ha="center", fontsize=10, fontweight="bold", color="#1e293b")
+             ha="center", fontsize=13.5, fontweight="bold", color="#1e293b")
     legend_handles = [
         mlines.Line2D([], [], color=COLOR_BASE, marker="o", markerfacecolor="#ffffff",
-                      markeredgewidth=1.8, linestyle="None", markersize=6.5, label="Base"),
-        mlines.Line2D([], [], color=COLOR_SFT, marker="o", linestyle="None",
-                      markersize=7.5, label="Full"),
-        mlines.Line2D([], [], color=COLOR_LORA, marker="o", linestyle="None",
-                      markersize=7.5, label="LoRA"),
+                      markeredgewidth=2.3, linestyle="None", markersize=9.5, label="Base"),
+        mlines.Line2D([], [], color=COLOR_SFT, marker="o", alpha=0.80, linestyle="None",
+                      markersize=10.5, label="Full"),
+        mlines.Line2D([], [], color=COLOR_LORA, marker="D", alpha=0.80, linestyle="None",
+                      markersize=9.5, label="LoRA"),
     ]
     fig.legend(handles=legend_handles, loc="upper center", bbox_to_anchor=(center, 0.98),
-               ncol=3, frameon=False, fontsize=10.5, columnspacing=2.2)
+               ncol=3, frameon=False, fontsize=14, columnspacing=2.6)
 
-    # Light-blue rounded card behind everything; axes are transparent so it shows through.
-    fig.patch.set_alpha(0)
+    fig.patch.set_facecolor("white")
     for ax in axes:
-        ax.set_facecolor("none")
-    width, height = fig.get_size_inches()
-    fig.patches.append(FancyBboxPatch(
-        (0.004, 0.004), 0.992, 0.992, transform=fig.transFigure, zorder=-10,
-        boxstyle="round,pad=0,rounding_size=0.025", mutation_aspect=width / height,
-        facecolor=BACKGROUND, edgecolor=BACKGROUND_EDGE, linewidth=1.0,
-    ))
+        ax.set_facecolor("white")
     for ext in ("pdf",):
-        fig.savefig(HERE / f"sft_vs_lora_dumbbell.{ext}", bbox_inches="tight", pad_inches=0.02, dpi=300)
+        fig.savefig(FIGURES / f"sft_vs_lora_dumbbell.{ext}", bbox_inches="tight", pad_inches=0.05, dpi=300)
     plt.close(fig)
     print("models plotted:", ", ".join(name for name, _ in data))
     for name, d in data:
