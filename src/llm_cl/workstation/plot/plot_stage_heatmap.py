@@ -7,7 +7,7 @@ Generates two color-scaling variants:
                Math/Planning) all show clear cool-to-warm dynamics.
 
 Usage:
-    /software/projects/pawsey1015/pmi/miniconda3/envs/llm/bin/python plot_stage_heatmap.py
+    python src/llm_cl/workstation/plot/plot_stage_heatmap.py
 """
 
 import glob
@@ -26,7 +26,7 @@ import numpy as np
 HERE = Path(__file__).resolve().parent
 FIGURES = Path(__file__).resolve().parents[4] / "output" / "figures"
 FIGURES.mkdir(parents=True, exist_ok=True)
-OUT = Path("/scratch/pawsey1015/pmi/llm_cl/output")
+OUT = Path(__file__).resolve().parents[4] / "output"
 
 _spec = importlib.util.spec_from_file_location("dumbbell", HERE / "plot_sft_dumbbell.py")
 dumbbell = importlib.util.module_from_spec(_spec)
@@ -72,7 +72,7 @@ def _text_color(rgba):
 
 
 def plot_heatmap(prefix="llama1b", title="Llama1B (seqFull)", mode="global",
-                 out_pdf: Path = None, extra_png: Path = None):
+                 out_pdf: Path = None, extra_png: Path = None, *, scores=None):
     plt.rcParams.update({
         "font.family": "sans-serif",
         "font.sans-serif": ["DejaVu Sans", "Arial", "Helvetica"],
@@ -82,7 +82,7 @@ def plot_heatmap(prefix="llama1b", title="Llama1B (seqFull)", mode="global",
         "ps.fonttype": 42,
     })
 
-    base_row, mat = load_base_and_matrix(prefix)
+    base_row, mat = load_base_and_matrix(prefix) if scores is None else scores
     all_mat = np.vstack([base_row[None, :], mat])  # 7 x 6
 
     cmap = _soft_coolwarm()

@@ -1,277 +1,263 @@
 # CoLES · Continual supervised fine-tuning for LLMs
 
-CoLES evaluates how language models acquire and retain six capabilities during sequential supervised fine-tuning (SFT). This guide follows **Llama-3.2-3B** from the Hugging Face training data to a stage-by-task heatmap on Pawsey Setonix.
+CoLES tracks how language models acquire and retain six capabilities during continual supervised fine-tuning (SFT). Start with a single Math run, then train the six tasks in sequence and compare each checkpoint on the same evaluation suite.
 
-[Data](#1-training-data) · [Single-task SFT](#2-single-task-sft) · [Continual training](#3-continual-training) · [Evaluation](#4-evaluation) · [Metrics](#5-final-acc-bwt-and-rbwt) · [Heatmap](#6-stage-heatmap)
+[Setup](#setup) · [Data](#1-coles-data) · [Configuration](#2-training-configurations-and-prompt-templates) · [Single-task SFT](#3-single-task-sft) · [Continual training](#4-continual-training) · [Evaluation](#5-evaluation) · [Metrics](#6-final-acc-bwt-and-rbwt) · [Heatmap](#7-stage-heatmap)
 
 ## Setup
 
-Run the Bash examples from the repository root. The Slurm launchers target the existing Setonix installation. They set the account, GPU allocation, ROCm container, virtual environments and absolute paths. The examples below use the shared analysis environment. For a quick check with an existing run, set the variables below, set `RUN` in Section 3 and go directly to Section 5. The Slurm jobs activate their own training and evaluation environments.
+Use Bash on Linux with Anaconda or Miniconda and a BF16-capable GPU. Run the examples from the repository root in the same shell.
 
 ```bash
-cd ~/llm_cl
-ROOT=$(pwd -P)
-PY=/software/projects/pawsey1015/pmi/miniconda3/envs/llm/bin/python
-MODEL=meta-llama/Llama-3.2-3B
-PREFIX=llama3b
-WS="$ROOT/src/llm_cl/workstation"
+git clone https://github.com/Mi-Peng/llm_cl.git
+cd llm_cl
+conda create -n coles python=3.12 pip -y
+conda activate coles
+python -m pip install torch==2.7.1
+python -m pip install transformers==4.57.6 datasets==4.4.1 accelerate==1.16.0 \
+    omegaconf==2.4.0 deepspeed==0.20.0 peft==0.21.2 \
+    sentencepiece pyyaml numpy matplotlib
+python -m pip install -e .
+python -c "import torch; print(torch.__version__, torch.cuda.device_count(), torch.cuda.is_bf16_supported())"
 ```
 
-| Model ID for the launcher | Run prefix |
-|---|---|
-| `meta-llama/Llama-3.2-1B` | `llama1b` |
-| `meta-llama/Llama-3.2-3B` | `llama3b` |
-| `Qwen/Qwen3-1.7B-Base` | `qwen1.7b` |
-| `Qwen/Qwen3-4B-Base` | `qwen4b` |
-
-**Fresh checkout.** Install the package with `python -m pip install -e .` in the appropriate environments. The package metadata declares PyTorch only. Training also uses Transformers, Datasets, Accelerate, DeepSpeed, OmegaConf 2.4.0 and PEFT for LoRA. Evaluation uses the project's `lm_eval` installation and task-specific dependencies. Analysis uses NumPy and Matplotlib. Use the training environment for configuration loading. OmegaConf 2.3 in the analysis environment does not support the resolver arguments used here. If you relocate the project, update the paths under [scripts](scripts/), [configs](src/llm_cl/configs/), [evaluation](src/llm_cl/eval/) and [workstation](src/llm_cl/workstation/), including the DeepSpeed JSON path in the Accelerate config.
-
-The ignored `output/` directory contains run data **and a required score reader**. For a new checkout with access to the original Setonix workspace, copy the reader before analysis. Skip this step in the original workspace.
+Choose a [PyTorch build](https://pytorch.org/get-started/locally/) compatible with your GPU driver. The versions above follow the training environment. The example uses Llama 3.2, which requires model access and `hf auth login`. You can also use `Qwen/Qwen3-1.7B-Base` with `PREFIX=qwen1.7b`.
 
 ```bash
-mkdir -p output
-if [[ ! -f output/lr_comparison_table.py ]]; then
-  cp /scratch/pawsey1015/pmi/llm_cl/output/lr_comparison_table.py output/
-fi
+MODEL=meta-llama/Llama-3.2-1B
+PREFIX=llama1b
+GPUS=1
+SRC="$PWD/src/llm_cl"
+mkdir -p output/configs
 ```
 
 ## 1. CoLES data
 
 [CoLES](https://huggingface.co/datasets/hfpengmi0041/CoLES) uses one Hugging Face configuration per task. Each keeps its original columns. The `train` splits contain **520,000 examples** in total. For smaller runs, use `sub10k` instead. Its 10,000 examples per task are drawn from `train`, so do not combine the two splits.
 
-| Stage | Task configuration | Train | Subset | Max training length¹ |
-|---|---|---:|---:|---:|
-| 1 | [`safety`](https://huggingface.co/datasets/hfpengmi0041/CoLES/viewer/safety/train) | 100,000 | 10,000 | 2,048 |
-| 2 | [`math`](https://huggingface.co/datasets/hfpengmi0041/CoLES/viewer/math/train) | 100,000 | 10,000 | 2,048 |
-| 3 | [`function_call`](https://huggingface.co/datasets/hfpengmi0041/CoLES/viewer/function_call/train) | 100,000 | 10,000 | 2,048 |
-| 4 | [`translation`](https://huggingface.co/datasets/hfpengmi0041/CoLES/viewer/translation/train) | 100,000 | 10,000 | 512 |
-| 5 | [`planning`](https://huggingface.co/datasets/hfpengmi0041/CoLES/viewer/planning/train) | 20,000 | 10,000 | 1,024 |
-| 6 | [`code`](https://huggingface.co/datasets/hfpengmi0041/CoLES/viewer/code/train) | 100,000 | 10,000 | 2,048 |
-
-¹ Maximum tokenized length including prompt and completion. Training masks prompt tokens in the loss.
+| Stage | Task configuration | Train | sub10k |
+|---|---|---:|---:|
+| 1 | [`safety`](https://huggingface.co/datasets/hfpengmi0041/CoLES/viewer/safety/train) | 100,000 | 10,000 |
+| 2 | [`math`](https://huggingface.co/datasets/hfpengmi0041/CoLES/viewer/math/train) | 100,000 | 10,000 |
+| 3 | [`function_call`](https://huggingface.co/datasets/hfpengmi0041/CoLES/viewer/function_call/train) | 100,000 | 10,000 |
+| 4 | [`translation`](https://huggingface.co/datasets/hfpengmi0041/CoLES/viewer/translation/train) | 100,000 | 10,000 |
+| 5 | [`planning`](https://huggingface.co/datasets/hfpengmi0041/CoLES/viewer/planning/train) | 20,000 | 10,000 |
+| 6 | [`code`](https://huggingface.co/datasets/hfpengmi0041/CoLES/viewer/code/train) | 100,000 | 10,000 |
 
 ```python
 from datasets import load_dataset
 
-repo = "hfpengmi0041/CoLES"
-math = load_dataset(repo, "math", split="train")
-small = load_dataset(repo, "math", split="sub10k")
-moreblocks = load_dataset(repo, "planning", split="moreblocks")
-slotlimit = load_dataset(repo, "planning", split="slotlimit")
+math = load_dataset("hfpengmi0041/CoLES", "math", split="train")
+print(math[0])
 ```
 
-For offline jobs, run this once on a networked node using the same Hugging Face Hub cache as the workers.
+## 2. Training configurations and prompt templates
 
-```bash
-hf download hfpengmi0041/CoLES --repo-type dataset
-```
+Each task has a YAML file in [configs/training](src/llm_cl/configs/training/) and a matching entry in [prompt_config.json](src/llm_cl/data/prompt_config.json). The YAML selects the data and training settings. The JSON turns each row into a prompt and a target completion.
 
-The snapshot contains `README.md` and `data/<task>/<split>/*.parquet`. Training and the two CoLES Planning evaluators can read this snapshot even with an empty `HF_DATASETS_CACHE`. External benchmarks and judge models require separate downloads. The dataset construction scripts retain the original sources for provenance and publishing.
+### Select the data
 
-To prefetch the base model separately, run `hf download "$MODEL"`.
-
-## 2. Single-task SFT
-
-### Configure a task
-
-Start with [math.yaml](src/llm_cl/configs/training/math.yaml). Each file under [configs/training](src/llm_cl/configs/training/) supplies a complete configuration. The excerpt below shows the fields to edit for Math with the paper's cosine schedule. Keep the other sections of the original file, including the tokenizer, model, optimizer arguments and gradient accumulation settings.
+This excerpt from [math.yaml](src/llm_cl/configs/training/math.yaml) shows how the two files connect.
 
 ```yaml
-num_train_epochs: 1
-total_batch_size: 128
 data:
-  batch_size: 4
-  num_proc: 8
-  max_seq_length: 2048
-  load_from_cache_file: false
   dataset:
     - name: math
       data_ratio: 1.0
       sample_seed: null
       hf_dataset_kwargs:
         path: hfpengmi0041/CoLES
-        name: math
+        name: ${data.dataset[0].name}
         split: train
-scheduler:
-  name: cosine
-  warmup_step: 0.0
-  min_factor: 0.1
 ```
 
-- `data.dataset[0].name` selects an entry in [prompt_config.json](src/llm_cl/data/prompt_config.json). Math formats `problem` as the prompt and `solution` as the completion. Add a matching template when using a new dataset.
-- `hf_dataset_kwargs` maps directly to `datasets.load_dataset`. Keep `name` equal to the task and change only `split` to `sub10k` for a smaller run.
-- Set `data.batch_size` per GPU. With four GPUs and four examples per GPU, eight accumulation steps give an effective batch of 128. Choose values that divide evenly.
-- [The config loader](src/llm_cl/configs/training/configs.py) applies OmegaConf dot-list overrides after reading the YAML. The checked-in task files default to a constant learning rate. The examples below set cosine decay to 10% of the peak explicitly.
+- `data.dataset[0].name` selects the `math` prompt template.
+- `hf_dataset_kwargs` supplies the arguments to `load_dataset`. OmegaConf resolves the inner `name` to `math`, reproducing the call in Section 1.
+- `split` selects `train` or `sub10k`. A `data_ratio` of 1.0 uses the entire selected split. Set `sample_seed` for reproducible subsampling.
 
-### Launch training
+### Format a training example
+
+The `math` entry in [prompt_config.json](src/llm_cl/data/prompt_config.json) uses the original `problem` and `solution` columns.
+
+```json
+{
+  "math": {
+    "prompt": "Question: {problem}\nAnswer:",
+    "completion": " {solution}"
+  }
+}
+```
+
+For a row with `problem="What is 2 + 3?"` and `solution="5"`, the prompt ends at `Answer:` and the completion is `" 5"`. [Preprocessing](src/llm_cl/data/preprocess.py) formats both strings, masks the prompt tokens in the loss and truncates the combined sequence to `data.max_seq_length`.
+
+To add a task, copy a complete YAML, change the dataset path and split, and add a JSON entry whose key matches the outer `name`. Use placeholders that exist in your dataset. If the Hub configuration has a different name, set the inner `name` explicitly.
+
+### Set the training budget
+
+| Setting | Meaning |
+|---|---|
+| `num_train_epochs` | Passes over the selected split, one by default |
+| `data.max_seq_length` | 512 tokens for Translation, 1,024 for Planning and 2,048 for the other four tasks |
+| `data.batch_size` | Examples per GPU per microbatch |
+| `total_batch_size` | Effective batch size after gradient accumulation |
+| `optimizer.kwargs.lr` | Peak learning rate |
+| `scheduler.name` | The task YAMLs default to `constant`. The examples use `cosine` with a final rate of 10% of the peak. |
+
+Choose a total batch size divisible by the GPU count times the per-GPU batch size. For example, 4 GPUs × 4 examples × 8 accumulation steps give 128 examples per update.
+
+## 3. Single-task SFT
+
+The following Bash function launches [train.py](src/llm_cl/train.py) with Accelerate and DeepSpeed ZeRO-2. First, create a local copy of the [Accelerate configuration](src/llm_cl/configs/accelerate/accelerate_zero2.yaml) that points to the [DeepSpeed JSON](src/llm_cl/configs/deepspeed/ds_zero2.json) in your checkout.
 
 ```bash
-SCHEDULE=(scheduler.name=cosine scheduler.min_factor=0.1)
-SFT_ROOT="$ROOT/output/sft/full/sft_lr1e-5_cosine"
-OUTPUT_ROOT="$SFT_ROOT" sbatch scripts/sbatch_train.sh "$MODEL" math \
-  optimizer.kwargs.lr=1e-5 "${SCHEDULE[@]}"
+sed "s|^  deepspeed_config_file:.*|  deepspeed_config_file: $SRC/configs/deepspeed/ds_zero2.json|" \
+    "$SRC/configs/accelerate/accelerate_zero2.yaml" > output/configs/zero2.yaml
+
+train_task() {
+    local task=$1 model=$2 dest=$3
+    shift 3
+    accelerate launch --config_file output/configs/zero2.yaml --num_processes "$GPUS" \
+        "$SRC/train.py" --config-name "$task" \
+        "num_gpus=$GPUS" "model.name_or_path=$model" "tokenizer.name_or_path=$model" \
+        "output_dir=$dest" optimizer.kwargs.lr=1e-5 \
+        scheduler.name=cosine scheduler.min_factor=0.1 "$@"
+}
+
+SFT="$PWD/output/sft/${PREFIX}_math_$(date +%Y%m%d_%H%M%S)"
+train_task math "$MODEL" "$SFT" data.dataset.0.hf_dataset_kwargs.split=sub10k
 ```
 
-Replace `math` with any task key from the table. The launcher passes the key to [train.py](src/llm_cl/train.py) as `--config-name`. It prints the exact output directory in the job log. Use a fresh directory for each run. The directory contains the resolved `config_*.yaml`, the prompt templates and `checkpoint_final/model4inference/`.
+Omit the `split` override to use the full training set. The [configuration loader](src/llm_cl/configs/training/configs.py) applies command-line overrides after reading the YAML. Use a fresh destination for each run. The trainer saves the resolved configuration, prompt templates and `checkpoint_final/model4inference/` there.
 
-To try a separate config without changing tracked files, copy the task YAML under the same name, edit it, and pass its directory with `--config-path`.
+For LoRA, append `lora.enable=true lora.r=16 lora.alpha=32 lora.dropout=0.05 optimizer.kwargs.lr=1e-4`. The final checkpoint includes both `adapter/` and the merged `model4inference/`. For joint full fine-tuning, run `train_task joint "$MODEL" "$PWD/output/joint_full"` using [joint.yaml](src/llm_cl/configs/training/joint.yaml).
+
+## 4. Continual training
+
+For sequential full fine-tuning, start from the base model and pass each stage's saved weights to the next task. This is a separate experiment from the single-task run above.
 
 ```bash
-mkdir -p "$ROOT/output/my_configs"
-cp -n src/llm_cl/configs/training/math.yaml "$ROOT/output/my_configs/math.yaml"
-# Edit output/my_configs/math.yaml before submitting.
-OUTPUT_ROOT="$ROOT/output/my_sft" sbatch scripts/sbatch_train.sh "$MODEL" math \
-  --config-path "$ROOT/output/my_configs" data.dataset.0.hf_dataset_kwargs.split=sub10k
+TASKS=(safety math function_call translation planning code)
+RUN="$PWD/output/cl_cosine/${PREFIX}_$(date +%Y%m%d_%H%M%S)"
+train_sequence() {
+    local current="$MODEL" stage task i=0
+    for task in "${TASKS[@]}"; do
+        i=$((i + 1))
+        stage=$(printf '%s/%02d_%s' "$RUN" "$i" "$task")
+        train_task "$task" "$current" "$stage" "$@" || return 1
+        current="$stage/checkpoint_final/model4inference"
+        test -s "$current/config.json" || return 1
+    done
+}
+train_sequence
 ```
 
-For LoRA, use `scripts/sbatch_train_lora.sh` with `optimizer.kwargs.lr=1e-4 lora.r=16 lora.alpha=32 lora.dropout=0.05`. For joint training, use `joint` as the task. [joint.yaml](src/llm_cl/configs/training/joint.yaml) mixes all six datasets in one training run.
+Use `train_sequence data.dataset.0.hf_dataset_kwargs.split=sub10k` instead for a 10K-per-task run. For shared LoRA, keep the original base model fixed and pass the preceding stage's `checkpoint_final/adapter` as `lora.init_adapter` from stage 2 onward. Each stage starts a fresh optimizer and learning-rate schedule.
 
-## 3. Continual training
+## 5. Evaluation
 
-[SeqFull](scripts/sbatch_cl.sh) trains one stage at a time. Stage 1 starts from the base model. Each later stage loads the preceding stage's `checkpoint_final/model4inference/`. The launcher saves intermediate checkpoints every 100 steps. The second positional argument is the run directory to resume. **Pass an empty string for a fresh run with overrides.**
+Use a separate Conda environment for the evaluation harness and its task dependencies. Keep the shell variables from the training sections. The command below pins the upstream [lm-evaluation-harness](https://github.com/EleutherAI/lm-evaluation-harness) revision used as the basis for evaluation.
 
 ```bash
-OUTPUT_ROOT="$ROOT/output/cl_cosine" sbatch scripts/sbatch_cl.sh "$MODEL" "" \
-  optimizer.kwargs.lr=1e-5 "${SCHEDULE[@]}"
+conda create -n coles-eval python=3.12 pip -y
+conda activate coles-eval
+python -m pip install torch==2.7.1
+python -m pip install "lm_eval[hf,math] @ git+https://github.com/EleutherAI/lm-evaluation-harness.git@97a5e2c710e2b56b9dd48f367bb6fe87bbb2c176" \
+    datasets==4.4.1 sacrebleu sentencepiece pyyaml
+# Additional dependency for function calling
+python -m pip install bfcl-eval==2026.3.23
 ```
 
-Set `RUN` to the exact **Run directory** printed in the Slurm log. The following existing Setonix run is also a worked example for Sections 5 and 6.
+The [run YAMLs](src/llm_cl/eval/lm_eval_config/) select the model backend, tasks, batch size and generation settings. The [custom task definitions](src/llm_cl/eval/custom_eval_dataset/) contain prompts, answer filters and scoring rules. To adjust memory use, lower `batch_size` in a local copy of the run YAML. `max_gen_toks` limits generated tokens and excludes the prompt.
 
-```bash
-RUN="$ROOT/output/cl_cosine/llama3b_2026-11-23_18-39-03"
-```
-
-```text
-$RUN/
-├── 01_safety/
-├── 02_math/
-├── 03_function_call/
-├── 04_translation/
-├── 05_planning/
-└── 06_code/
-    └── checkpoint_final/model4inference/
-```
-
-To resume an interrupted sequence, replace `""` with the interrupted run directory and keep the original task order and overrides. The launcher skips finished stages and moves unfinished stage directories aside before restarting those stages. To change the sequence, set `TASK_ORDER="safety code function_call translation planning math"` before `sbatch` for a **new** SeqFull run. Reorder the score matrix accordingly before computing transfer.
-
-| Experiment | Launcher | What changes across stages |
-|---|---|---|
-| Shared LoRA | [sbatch_cl_lora.sh](scripts/sbatch_cl_lora.sh) | Continue the same adapter on the base model |
-| Merged LoRA | [sbatch_cl_merged_lora.sh](scripts/sbatch_cl_merged_lora.sh) | Merge the adapter, then train a fresh one |
-| Replay | [sbatch_cl_replay.sh](scripts/sbatch_cl_replay.sh) | Mix in a fraction of each earlier task's data |
-
-```bash
-# Alternatives to SeqFull. Each command submits a separate training job.
-OUTPUT_ROOT="$ROOT/output/cl_shared_lora_cosine" sbatch scripts/sbatch_cl_lora.sh \
-  "$MODEL" "" optimizer.kwargs.lr=1e-4 "${SCHEDULE[@]}"
-sbatch scripts/sbatch_cl_replay.sh "$MODEL" full 0.01 "" \
-  optimizer.kwargs.lr=1e-5 "${SCHEDULE[@]}"
-```
-
-For a lower-cost end-to-end run, preview the 10K workflow first. Adding `--submit` schedules **one training job and 36 dependent evaluations**. This workflow writes under `output/sub10k/cl_cosine/`. Evaluate the base model separately.
-
-```bash
-"$PY" scripts/submit_sub10k.py --models llama3b --parts cl
-# Add --submit only when ready to launch the jobs.
-```
-
-## 4. Evaluation
-
-### Choose an evaluation config
-
-Each task has a [run YAML](src/llm_cl/eval/lm_eval_config/) and [custom task definitions](src/llm_cl/eval/custom_eval_dataset/). The run YAML selects tasks, model backend, batch size and seeds. The definitions specify prompts, demonstrations, stopping rules, filters and scoring. The [Slurm wrappers](scripts/eval/) supply the checkpoint and output path at runtime.
-
-| Training task | Evaluation script under `scripts/eval/` | Run YAML | Batch | Max new tokens |
-|---|---|---|---:|---:|
-| `safety` | `sbatch_eval_safety.sh` | [eval_safety.yaml](src/llm_cl/eval/lm_eval_config/eval_safety.yaml) | 32 | 1,024 |
-| `math` | `sbatch_eval_math.sh` | [eval_math.yaml](src/llm_cl/eval/lm_eval_config/eval_math.yaml) | 32 | 1,024 |
-| `function_call` | `sbatch_eval_function_call.sh` | [eval_BFCL_v4.yaml](src/llm_cl/eval/lm_eval_config/eval_BFCL_v4.yaml) | 16 | 512 |
-| `translation` | `sbatch_eval_translation.sh` | [eval_translation.yaml](src/llm_cl/eval/lm_eval_config/eval_translation.yaml) | 32 | 256 |
-| `planning` | `sbatch_eval_plan.sh` | [eval_plan.yaml](src/llm_cl/eval/lm_eval_config/eval_plan.yaml) | 16 | 512 |
-| `code` | `sbatch_eval_bigcode.sh` | [eval_code_bigcode.yaml](src/llm_cl/eval/lm_eval_config/eval_code_bigcode.yaml) | 16 | 2,048 |
+| Training task | Run YAML | Batch | Max new tokens |
+|---|---|---:|---:|
+| `safety` | [eval_safety.yaml](src/llm_cl/eval/lm_eval_config/eval_safety.yaml) | 32 | 1,024 |
+| `math` | [eval_math.yaml](src/llm_cl/eval/lm_eval_config/eval_math.yaml) | 32 | 1,024 |
+| `function_call` | [eval_BFCL_v4.yaml](src/llm_cl/eval/lm_eval_config/eval_BFCL_v4.yaml) | 16 | 512 |
+| `translation` | [eval_translation.yaml](src/llm_cl/eval/lm_eval_config/eval_translation.yaml) | 32 | 256 |
+| `planning` | [eval_plan.yaml](src/llm_cl/eval/lm_eval_config/eval_plan.yaml) | 16 | 512 |
+| `code` | [eval_code_bigcode.yaml](src/llm_cl/eval/lm_eval_config/eval_code_bigcode.yaml) | 16 | 2,048 |
 
 The `blocksworld_all` group evaluates PlanBench from `tasksource/planbench` plus two evaluation-only splits from CoLES `planning`, [More Blocks](https://huggingface.co/datasets/hfpengmi0041/CoLES/viewer/planning/moreblocks) and [Slot Limit](https://huggingface.co/datasets/hfpengmi0041/CoLES/viewer/planning/slotlimit) (300 examples each). The aggregate Planning score averages PlanBench and More Blocks. Slot Limit is reported separately.
 
 All six tasks use greedy decoding. **Max new tokens excludes the prompt.** GSM8K uses five demonstrations and MATH uses zero. Planning sets `num_fewshot: 0` because the prompt already contains a solved example.
 
-For example, to configure Math, use the following YAML from the project root. For a Slurm job, use absolute include paths as in the checked-in file. The launchers have fixed `--config` paths. To try another YAML, point a copy of the wrapper at that file or use the direct invocation below.
+### Evaluate a checkpoint
 
-```yaml
-include_path:
-  - src/llm_cl/eval/custom_eval_dataset/MATH_custom_filter
-  - src/llm_cl/eval/custom_eval_dataset/GSM8K_custom_filter
-model: hf
-model_args:
-  pretrained: meta-llama/Llama-3.2-3B
-  dtype: bfloat16
-tasks:
-  - GSM8K_custom_filter
-  - MATH_custom_filter
-gen_kwargs:
-  max_gen_toks: 1024
-batch_size: 32
-device: cuda:0
-seed: [0, 1234, 1234, 1234]
-apply_chat_template: false
-log_samples: true
-```
-
-### Evaluate one checkpoint
-
-For any row in the table, use `sbatch scripts/eval/<script> <directory> [model_id_or_path]`. The first argument is a **run or stage directory**. By default the wrapper appends `checkpoint_final/model4inference` to find the weights. An optional second argument supplies a different checkpoint path or a model ID. Use a separate output directory for each checkpoint.
+Create local configs with the correct task paths. The original evaluation environment clears conflicting `max_new_tokens` settings in the Hugging Face backend. For upstream lm-eval, remove the redundant YAML value below and check that the checkpoint's `generation_config.json` does not override the intended limit.
 
 ```bash
-# Replace the example timestamp with your single-task run's timestamp.
-SFT="$SFT_ROOT/llama3b_math_YYYY-MM-DD_HH-MM-SS"
-sbatch scripts/eval/sbatch_eval_math.sh "$SFT"
+python - <<'PY'
+from pathlib import Path
+import yaml
+
+root = Path("src/llm_cl/eval").resolve()
+out = Path("output/configs")
+out.mkdir(parents=True, exist_ok=True)
+for path in (root / "lm_eval_config").glob("eval_*.yaml"):
+    cfg = yaml.safe_load(path.read_text())
+    paths = cfg["include_path"]
+    paths = [paths] if isinstance(paths, str) else paths
+    cfg["include_path"] = [str(root / "custom_eval_dataset" / Path(p).name) for p in paths]
+    cfg.get("gen_kwargs", {}).pop("max_new_tokens", None)
+    cfg.pop("output_path", None)
+    (out / path.name).write_text(yaml.safe_dump(cfg, sort_keys=False))
+PY
 ```
 
-Alternatively, run Math on an allocated GPU in the project's evaluation environment. This example uses the checked-in YAML. Change `--config` to your custom file to test it.
+Pass a configuration name, a run directory and the desired result path. For example, evaluate the single-task Math checkpoint from Section 3.
 
 ```bash
-mkdir -p "$SFT/math"
-python -m lm_eval \
-  --config "$ROOT/src/llm_cl/eval/lm_eval_config/eval_math.yaml" \
-  --model_args "pretrained=$SFT/checkpoint_final/model4inference,dtype=bfloat16" \
-  --output_path "$SFT/math/math.json"
-```
-
-Use the wrappers for **Safety** and **Code**. Safety runs [separate judges](src/llm_cl/eval/eval_safety.py) and writes `safety/acc_result.json`. Code uses `predict_only: true` and then [processes and executes](src/llm_cl/eval/eval_bigcode.py) predictions in the configured BigCodeBench container. The prediction JSON alone cannot supply pass@1.
-
-### Evaluate the full sequence
-
-Run this only after training finishes. Skip already evaluated checkpoints and use a new output directory when changing evaluation settings. The base row is shared across runs of the same model. The six result subdirectories are `safety/`, `math/`, `function_call/`, `translation/`, `plan/` and `code/bigcode/`. With no cached results, the two submission blocks below request 6 base evaluations and 36 stage evaluations.
-
-```bash
-eval_six() {
-  local task
-  for task in safety math function_call translation plan bigcode; do
-    sbatch "scripts/eval/sbatch_eval_${task}.sh" "$@" || return 1
-  done
+evaluate_task() {
+    local config=$1 dir=$2 result=$3
+    local model=${4:-$dir/checkpoint_final/model4inference}
+    mkdir -p "$(dirname "$dir/$result")"
+    python -m lm_eval --config "output/configs/eval_$config.yaml" \
+        --model_args "pretrained=$model,dtype=bfloat16" \
+        --output_path "$dir/$result"
 }
+evaluate_task math "$SFT" math/math.json
 ```
+
+### Evaluate the base model and six stages
+
+The diagonal of the score matrix measures performance immediately after each task. To measure retention, evaluate all six tasks after each stage. The following loop runs 42 evaluations including the base model. Use fresh directories and skip completed evaluations when resuming.
 
 ```bash
-# Once per base model. Skip this block if the six base scores already exist.
-BASE_DIR="$ROOT/output/pretrain/$PREFIX"
-mkdir -p "$BASE_DIR"
-eval_six "$BASE_DIR" "$MODEL"
+evaluate_checkpoint() {
+    local dir=$1 model=$2
+    evaluate_task safety "$dir" safety/safety.json "$model" || return 1
+    python "$SRC/eval/eval_safety.py" "$dir" || return 1
+    evaluate_task math "$dir" math/math.json "$model" || return 1
+    evaluate_task BFCL_v4 "$dir" function_call/function_call.json "$model" || return 1
+    evaluate_task translation "$dir" translation/translation.json "$model" || return 1
+    evaluate_task plan "$dir" plan/plan.json "$model" || return 1
+    evaluate_task code_bigcode "$dir" code/bigcode/predictions "$model"
+}
+
+BASE="$PWD/output/pretrain/$PREFIX"
+evaluate_sequence() {
+    local dir
+    evaluate_checkpoint "$BASE" "$MODEL" || return 1
+    for dir in "$RUN"/0[1-6]_*; do
+        test -s "$dir/checkpoint_final/model4inference/config.json" || return 1
+        evaluate_checkpoint "$dir" "$dir/checkpoint_final/model4inference" || return 1
+    done
+}
+evaluate_sequence
 ```
+
+**Safety** uses [two additional judges](src/llm_cl/eval/eval_safety.py) to produce `safety/acc_result.json`. Ensure you have access to their weights.
+
+**Code** requires a separate scoring step. The loop saves predictions only. [eval_bigcode.py](src/llm_cl/eval/eval_bigcode.py) executes generated code. Run the following only in an isolated, disposable [BigCodeBench](https://github.com/bigcode-project/bigcodebench) environment with the evaluator and its dependencies installed, no credentials or network access, and only the required prediction files and output directory mounted. Replace `RUN_DIR` with the mounted directory for each checkpoint, including the base model.
 
 ```bash
-# Set RUN to your own completed run. Skip this block for submit_sub10k.py --parts cl.
-for stage in 01_safety 02_math 03_function_call 04_translation 05_planning 06_code; do
-  test -f "$RUN/$stage/checkpoint_final/model4inference/config.json" || {
-    echo "Missing checkpoint for $stage" >&2
-    break
-  }
-  eval_six "$RUN/$stage" || break
-done
+python src/llm_cl/eval/eval_bigcode.py "$RUN_DIR"
 ```
 
-Wait for the evaluation jobs to finish before computing metrics. Evaluating only the current task at each stage produces the diagonal of the matrix. The final row and the off-diagonal evaluations let you track forgetting and transfer.
+Copy the resulting `code/bigcode/eval/*pass_at_k.json` back to the corresponding run before computing metrics.
 
-## 5. Final ACC, BWT and rBWT
+## 6. Final ACC, BWT and rBWT
 
 Let $R_{i,j}$ be the score on task $j$ immediately after training stage $i$. Columns follow the training order. The base model is displayed separately and does not count as a stage. With $T=6$,
 
@@ -299,63 +285,43 @@ The factor of 100 gives the reporting scale used by the scripts. BWT measures th
 | Planning | Mean plan accuracy on PlanBench and More Blocks. The current reader excludes Slot Limit. |
 | Code | BigCodeBench pass@1 |
 
-For the default sequence, inspect the score matrix before reading the per-task transfer table. Blank matrix cells indicate missing evaluations. The reported rBWT is **`rel.BWT(learned)%`**. The extra `rel.BWT(base)%` column normalizes by the gain over the base model and is a different statistic.
+Switch back to the training environment and use the same `RUN` as in Section 4. The [score readers](src/llm_cl/workstation/metrics/score_readers.py) expect the directory layout above. Keep only the six stage directories matching `0*` in the run. The base scores go in `output/pretrain/$PREFIX/`.
 
 ```bash
-"$PY" -B "$WS/metrics/cl_matrix.py" "$RUN"
-"$PY" -B "$WS/metrics/cl_metrics.py" "$RUN"
+conda activate coles
+python "$SRC/workstation/metrics/cl_matrix.py" "$RUN"
+python "$SRC/workstation/metrics/cl_metrics.py" "$RUN"
 ```
 
-[cl_metrics.py](src/llm_cl/workstation/metrics/cl_metrics.py) expects six complete rows in the default order. It also computes base-relative metrics, so it needs the base scores. If a resumed run has extra `0*.incomplete_*` directories, its directory scan may count them as stages. The example below selects only the six named directories and computes the three paper metrics directly.
+Check the matrix for missing cells. In the transfer table, `rel.BWT(learned)%` is the paper's rBWT. The additional base-relative statistic divides by the gain over the base model. Both require nonzero denominators.
 
-## 6. Stage heatmap
+## 7. Stage heatmap
 
-This example uses [the repository's heatmap renderer](src/llm_cl/workstation/plot/plot_stage_heatmap.py) for **one explicitly selected run**. It reads only the base row and the six stage evaluations, without requiring single-task SFT or other models. Set `RUN` and `PREFIX` as above. The default stage order is shown here. For a different order, change `tasks` to match the actual sequence.
+Use the [stage heatmap renderer](src/llm_cl/workstation/plot/plot_stage_heatmap.py) on one complete run. This example also prints the three summary metrics directly.
 
 ```bash
-"$PY" -B - "$RUN" "$PREFIX" <<'PY'
+python - "$RUN" <<'PY'
 import sys
 from pathlib import Path
 import numpy as np
+from llm_cl.workstation.metrics.cl_metrics import load
+from llm_cl.workstation.plot.plot_stage_heatmap import plot_heatmap
 
-run, prefix = Path(sys.argv[1]).resolve(), sys.argv[2]
-ws = Path("src/llm_cl/workstation").resolve()
-sys.path.insert(0, str(ws / "metrics"))
-sys.path.insert(0, str(ws / "plot"))
-from cl_matrix import score
-import plot_stage_heatmap as heat
-
-tasks = ["safety", "math", "function_call", "translation", "planning", "code"]
-labels = dict(zip(heat.ORDER, heat.TASK_LABELS))
-stages = [run / f"{i:02d}_{task}" for i, task in enumerate(tasks, 1)]
-
-def read_row(directory):
-    values = [score(directory, task) for task in tasks]
-    missing = [t for t, v in zip(tasks, values) if v is None]
-    if missing:
-        raise ValueError(f"Missing scores in {directory}: {missing}")
-    return np.asarray(values, dtype=float)
-
-base = read_row(Path("output/pretrain") / prefix)
-R = np.stack([read_row(stage) for stage in stages])
+run = Path(sys.argv[1])
+base, rows = load(run)
+if None in base:
+    raise ValueError("Missing base evaluations")
+R = np.asarray(rows, dtype=float)
 learned = R.diagonal()[:-1]
 delta = R[-1, :-1] - learned
 rbwt = 100 * (delta / learned).mean() if np.all(learned != 0) else float("nan")
 print(f"ACC {R[-1].mean():.2f}  BWT {delta.mean():+.2f}  rBWT {rbwt:+.1f}")
 
-# Supply the selected matrix to the existing renderer for this process only.
-heat.load_base_and_matrix = lambda prefix: (base, R)
-heat.TASK_LABELS = [labels[t] for t in tasks]
-heat.STAGE_LABELS = ["After " + label for label in heat.TASK_LABELS]
 out = Path("output/figures") / f"{run.name}_heatmap"
 out.parent.mkdir(parents=True, exist_ok=True)
-heat.plot_heatmap(prefix, title=f"{prefix} | Continual learning", mode="global",
-                  out_pdf=Path(f"{out}.pdf"), extra_png=Path(f"{out}.png"))
+plot_heatmap(title=run.name.split("_")[0], scores=(np.asarray(base), R),
+             out_pdf=Path(f"{out}.pdf"), extra_png=Path(f"{out}.png"))
 PY
 ```
 
-For the example Llama3B SeqFull run, expect **ACC 45.12, BWT −7.35 and rBWT −12.7**. Read a column from top to bottom to follow one capability. The outlined diagonal marks acquisition. Compare it with the last row to see what changed after subsequent stages.
-
-The PDF and PNG are saved in `output/figures/` as `<run_name>_heatmap.pdf` and `<run_name>_heatmap.png`.
-
-Use `mode="colnorm"` to normalize the colors within each task while keeping the raw numerical labels. Running `plot_stage_heatmap.py` directly builds the paper's multi-model figures and requires the full set of baseline, SFT, SeqFull and SeqLoRA runs in the expected directories.
+Open the PDF or PNG in `output/figures/`. Read each column downward to track one task. The outlined diagonal marks acquisition. Compare it with the final row to see how subsequent training affected that capability.

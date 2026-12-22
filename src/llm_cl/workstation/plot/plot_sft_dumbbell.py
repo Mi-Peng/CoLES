@@ -12,7 +12,7 @@ One panel per model and one row per task. Task scores:
 
 Base is a hollow dot, full SFT and LoRA are filled dots joined by a grey bar, a dotted line links
 Base to the nearer of the two, and each fine-tuned dot is annotated with its gain over Base.
-Scores are read from the result files (same readers as output/lr_comparison_table.py) instead of
+Scores are read from the result files (same readers as metrics/score_readers.py) instead of
 being typed in; a model whose SFT or LoRA results are missing is left out.
 
 Usage:
@@ -37,13 +37,12 @@ import numpy as np
 HERE = Path(__file__).resolve().parent
 FIGURES = Path(__file__).resolve().parents[4] / "output" / "figures"
 FIGURES.mkdir(parents=True, exist_ok=True)
-OUT = Path("/scratch/pawsey1015/pmi/llm_cl/output")
+OUT = Path(__file__).resolve().parents[4] / "output"
 
-_spec = importlib.util.spec_from_file_location("lr_table", OUT / "lr_comparison_table.py")
-lr_table = importlib.util.module_from_spec(_spec)
-_spec.loader.exec_module(lr_table)
-lr_table.SPLIT = True
-READERS = {t[0]: t[2] for t in lr_table.make_tasks(True)}
+_spec = importlib.util.spec_from_file_location("score_readers", HERE.parent / "metrics" / "score_readers.py")
+score_readers = importlib.util.module_from_spec(_spec)
+_spec.loader.exec_module(score_readers)
+READERS = score_readers.READERS
 
 # model prefix, panel title, full SFT folder, LoRA folder (the settings used in the main table)
 MODELS = [
@@ -113,8 +112,8 @@ def task_scores(run_dir_of):
 def load_model(prefix, sft_folder, lora_folder):
     try:
         base = task_scores(lambda t: OUT / "pretrain" / prefix)
-        sft = task_scores(lambda t: lr_table.run_dir(sft_folder, prefix, t))
-        lora = task_scores(lambda t: lr_table.run_dir(lora_folder, prefix, t))
+        sft = task_scores(lambda t: score_readers.run_dir(sft_folder, prefix, t))
+        lora = task_scores(lambda t: score_readers.run_dir(lora_folder, prefix, t))
     except (RuntimeError, IndexError, FileNotFoundError, KeyError):
         return None
     return {"Base": base, "SFT": sft, "LoRA": lora}
