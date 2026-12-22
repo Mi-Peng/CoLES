@@ -88,7 +88,7 @@ srun --nodes=1 --ntasks=1 \
         shift 4
 
         source /scratch/pawsey1015/pmi/my_venv/llm_train/bin/activate
-        cd /scratch/pawsey1015/pmi/llm_cl/src/llm_cl
+        cd /scratch/pawsey1015/pmi/llm_cl
         accelerate launch \
             --config_file /scratch/pawsey1015/pmi/llm_cl/src/llm_cl/configs/accelerate/accelerate_zero2.yaml \
             --num_processes "$TRAIN_NUM_GPUS" \

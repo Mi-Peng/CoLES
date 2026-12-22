@@ -28,7 +28,6 @@ MODEL=meta-llama/Llama-3.2-1B
 PREFIX=llama1b
 GPUS=1
 SRC="$PWD/src/llm_cl"
-mkdir -p output/configs
 ```
 
 ## 1. CoLES data
@@ -53,9 +52,32 @@ print(math[0])
 
 ## 2. Training configurations and prompt templates
 
-Each task has a YAML file in [configs/training](src/llm_cl/configs/training/) and a matching entry in [prompt_config.json](src/llm_cl/data/prompt_config.json). The YAML selects the data and training settings. The JSON turns each row into a prompt and a target completion.
+The three directories under [configs](src/llm_cl/configs/) control different parts of a run. Start commands from the repository root so Accelerate can resolve the DeepSpeed JSON paths.
 
-### Select the data
+| Directory | What it controls | Example |
+|---|---|---|
+| [training/](src/llm_cl/configs/training/) | Model, tokenizer, dataset, optimizer, schedule and adaptation method | `--config-name math` selects [math.yaml](src/llm_cl/configs/training/math.yaml) |
+| [accelerate/](src/llm_cl/configs/accelerate/) | Distributed backend, machine count and worker processes | `--config_file` selects [accelerate_zero2.yaml](src/llm_cl/configs/accelerate/accelerate_zero2.yaml) |
+| [deepspeed/](src/llm_cl/configs/deepspeed/) | Precision, ZeRO stage, communication and batch settings | [ds_zero2.json](src/llm_cl/configs/deepspeed/ds_zero2.json) enables BF16 and ZeRO stage 2 |
+
+### Accelerate and DeepSpeed
+
+The standard [Accelerate configuration](src/llm_cl/configs/accelerate/accelerate_zero2.yaml) passes this file to DeepSpeed.
+
+```yaml
+distributed_type: DEEPSPEED
+deepspeed_config:
+  deepspeed_config_file: src/llm_cl/configs/deepspeed/ds_zero2.json
+  zero3_init_flag: false
+```
+
+Set `--num_processes` and `num_gpus` to the same GPU count. DeepSpeed takes the batch and accumulation settings from the training run through its `"auto"` fields.
+
+For Muon, pair [accelerate_muon_zero2.yaml](src/llm_cl/configs/accelerate/accelerate_muon_zero2.yaml) with `optimizer.name=muon`. It loads [ds_muon_zero2.json](src/llm_cl/configs/deepspeed/ds_muon_zero2.json), which disables gradient clipping. For PyTorch DDP, [accelerate_ddp.yaml](src/llm_cl/configs/accelerate/accelerate_ddp.yaml) runs without a DeepSpeed JSON file.
+
+### Training data and task selection
+
+Each task has a training YAML and a matching entry in [prompt_config.json](src/llm_cl/data/prompt_config.json). The YAML selects the dataset. The template converts each row into a prompt and a target completion.
 
 The `data` block in [math.yaml](src/llm_cl/configs/training/math.yaml) selects the Math split and sets the per-GPU batch size and sequence length.
 
@@ -212,51 +234,50 @@ Choose a total batch size divisible by the GPU count times the per-GPU batch siz
 
 ## 3. Single-task SFT
 
-The following Bash function launches [train.py](src/llm_cl/train.py) with Accelerate and DeepSpeed ZeRO-2. First, create a local copy of the [Accelerate configuration](src/llm_cl/configs/accelerate/accelerate_zero2.yaml) that points to the [DeepSpeed JSON](src/llm_cl/configs/deepspeed/ds_zero2.json) in your checkout.
+Run [train.py](src/llm_cl/train.py) on the full Math training split using the model and GPU count from Setup.
 
 ```bash
-sed "s|^  deepspeed_config_file:.*|  deepspeed_config_file: $SRC/configs/deepspeed/ds_zero2.json|" \
-    "$SRC/configs/accelerate/accelerate_zero2.yaml" > output/configs/zero2.yaml
+SFT="output/sft/${PREFIX}_math"
 
-train_task() {
-    local task=$1 model=$2 dest=$3
-    shift 3
-    accelerate launch --config_file output/configs/zero2.yaml --num_processes "$GPUS" \
-        "$SRC/train.py" --config-name "$task" \
-        "num_gpus=$GPUS" "model.name_or_path=$model" "tokenizer.name_or_path=$model" \
-        "output_dir=$dest" optimizer.kwargs.lr=1e-5 \
-        scheduler.name=cosine scheduler.min_factor=0.1 "$@"
-}
-
-SFT="$PWD/output/sft/${PREFIX}_math_$(date +%Y%m%d_%H%M%S)"
-train_task math "$MODEL" "$SFT" data.dataset.0.hf_dataset_kwargs.split=sub10k
+accelerate launch \
+    --config_file src/llm_cl/configs/accelerate/accelerate_zero2.yaml \
+    --num_processes "$GPUS" \
+    src/llm_cl/train.py --config-name math \
+    num_gpus="$GPUS" model.name_or_path="$MODEL" output_dir="$SFT" \
+    optimizer.kwargs.lr=1e-5 scheduler.name=cosine scheduler.min_factor=0.1
 ```
 
-Omit the `split` override to use the full training set. The [configuration loader](src/llm_cl/configs/training/configs.py) applies command-line overrides after reading the YAML. Use a fresh destination for each run. The trainer saves the resolved configuration, prompt templates and `checkpoint_final/model4inference/` there.
+The [configuration loader](src/llm_cl/configs/training/configs.py) applies command-line overrides to the selected YAML. The tokenizer follows `model.name_or_path`. Use a fresh output directory for each run. The trainer saves the resolved config, prompt templates and `checkpoint_final/model4inference/` there.
 
-For LoRA, append `lora.enable=true lora.r=16 lora.alpha=32 lora.dropout=0.05 optimizer.kwargs.lr=1e-4`. The final checkpoint includes both `adapter/` and the merged `model4inference/`. For joint full fine-tuning, run `train_task joint "$MODEL" "$PWD/output/joint_full"` using [joint.yaml](src/llm_cl/configs/training/joint.yaml).
+- **10K subset** — Append `data.dataset.0.hf_dataset_kwargs.split=sub10k` to the training command.
+- **LoRA** — Add `lora.enable=true` and change the learning rate to `1e-4`. The final checkpoint includes `adapter/` and the merged `model4inference/`.
+- **Joint training** — Change `--config-name math` to `--config-name joint` and choose a new `output_dir`. [joint.yaml](src/llm_cl/configs/training/joint.yaml) combines all six tasks.
 
 ## 4. Continual training
 
-For sequential full fine-tuning, start from the base model and pass each stage's saved weights to the next task. This is a separate experiment from the single-task run above.
+Start from the base model. After each task, use the saved checkpoint as the next stage's model and tokenizer. Each stage starts a fresh optimizer and learning-rate schedule.
 
 ```bash
-TASKS=(safety math function_call translation planning code)
-RUN="$PWD/output/cl_cosine/${PREFIX}_$(date +%Y%m%d_%H%M%S)"
-train_sequence() {
-    local current="$MODEL" stage task i=0
-    for task in "${TASKS[@]}"; do
-        i=$((i + 1))
-        stage=$(printf '%s/%02d_%s' "$RUN" "$i" "$task")
-        train_task "$task" "$current" "$stage" "$@" || return 1
-        current="$stage/checkpoint_final/model4inference"
-        test -s "$current/config.json" || return 1
-    done
-}
-train_sequence
+RUN="output/cl_cosine/${PREFIX}_seqfull"
+current="$MODEL"
+
+for stage in 01_safety 02_math 03_function_call 04_translation 05_planning 06_code; do
+    task="${stage#*_}"
+    accelerate launch \
+        --config_file src/llm_cl/configs/accelerate/accelerate_zero2.yaml \
+        --num_processes "$GPUS" \
+        src/llm_cl/train.py --config-name "$task" \
+        num_gpus="$GPUS" model.name_or_path="$current" output_dir="$RUN/$stage" \
+        optimizer.kwargs.lr=1e-5 scheduler.name=cosine scheduler.min_factor=0.1 || break
+
+    current="$RUN/$stage/checkpoint_final/model4inference"
+    test -s "$current/config.json" || break
+done
 ```
 
-Use `train_sequence data.dataset.0.hf_dataset_kwargs.split=sub10k` instead for a 10K-per-task run. For shared LoRA, keep the original base model fixed and pass the preceding stage's `checkpoint_final/adapter` as `lora.init_adapter` from stage 2 onward. Each stage starts a fresh optimizer and learning-rate schedule.
+The loop removes the numeric prefix from each stage name, so `03_function_call` selects `function_call.yaml`. It stops if training fails or the checkpoint is missing. For a smaller run, add the same `sub10k` override as in Section 3 to every stage.
+
+For shared LoRA, keep `model.name_or_path` fixed at the base model, enable LoRA at every stage and pass the previous stage's `checkpoint_final/adapter` as `lora.init_adapter` from stage 2 onward.
 
 ## 5. Evaluation
 

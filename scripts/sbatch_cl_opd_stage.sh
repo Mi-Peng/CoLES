@@ -125,7 +125,7 @@ srun --nodes=1 --ntasks=1 \
     bash -c '
         set -euo pipefail
         source /scratch/pawsey1015/pmi/my_venv/llm_train/bin/activate
-        cd /scratch/pawsey1015/pmi/llm_cl/src/llm_cl
+        cd /scratch/pawsey1015/pmi/llm_cl
         exec accelerate launch \
             --config_file "$1" \
             --num_processes "$2" \

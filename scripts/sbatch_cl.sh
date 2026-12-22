@@ -82,7 +82,7 @@ srun --nodes=1 --ntasks=1 \
             MODEL_OVERRIDES+=(data.batch_size=1)
         fi
         source /scratch/pawsey1015/pmi/my_venv/llm_train/bin/activate
-        cd /scratch/pawsey1015/pmi/llm_cl/src/llm_cl
+        cd /scratch/pawsey1015/pmi/llm_cl
 
         if [[ -n "$RESUME_RUN_DIR" ]]; then
             RUN_DIR="$RESUME_RUN_DIR"
