@@ -9,8 +9,8 @@ CoLES tracks how language models acquire and retain six capabilities during cont
 Use Bash on Linux with Anaconda or Miniconda and a BF16-capable GPU. Run the examples from the repository root in the same shell.
 
 ```bash
-git clone https://github.com/Mi-Peng/llm_cl.git
-cd llm_cl
+git clone https://github.com/Mi-Peng/CoLES.git
+cd CoLES
 conda create -n coles python=3.12 pip -y
 conda activate coles
 python -m pip install torch==2.7.1
